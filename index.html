@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forza 4 di Natale</title>
+<meta name="claude:search" content="Forza 4 (Connect Four) a tema natalizio per due giocatori, giocabile da smartphone nel browser. Si lascia cadere una pallina rossa o verde in una griglia 7x6 per allinearne quattro. Due telefoni diversi si scambiano le mosse con un breve codice da incollare in chat, oppure si gioca a turno su uno stesso telefono. Neve che cade, colori rosso, verde e oro.">
+<style>
+  :root{
+    --bg1:#0b1f3a; --bg2:#14305a; --board:#1d4ed8; --board-d:#1536a3;
+    --red:#e11d48; --green:#16a34a; --gold:#fbbf24; --hole:#0a1a33; --txt:#f8fafc;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:14px;overflow-x:hidden;
+  }
+  h1{margin:6px 0 0;font-size:clamp(1.5rem,6vw,2.1rem);text-align:center;letter-spacing:.5px}
+  h1 span{color:var(--gold)}
+  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;align-items:center}
+  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px;backdrop-filter:blur(4px)}
+  .card h2{margin:0 0 8px;font-size:1.05rem}
+  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer;color:#fff;background:var(--board);width:100%;min-height:46px}
+  button:active{transform:scale(.98)}
+  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
+  button.ghost{background:rgba(255,255,255,.14)}
+  .row{display:flex;gap:8px;width:100%}
+  .row>*{flex:1}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
+  .status{font-size:1.15rem;font-weight:700;text-align:center;min-height:1.6em}
+  .dot{display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:-.1em;margin-right:.3em}
+  .dot.R{background:var(--red)} .dot.G{background:var(--green)}
+  #boardWrap{width:min(94vw,440px);}
+  #board{
+    display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(3px,1.2vw,6px);
+    background:linear-gradient(160deg,var(--board),var(--board-d));
+    padding:clamp(6px,2vw,10px);border-radius:18px;border:3px solid var(--gold);
+    box-shadow:0 10px 30px rgba(0,0,0,.5);touch-action:manipulation;
+  }
+  .cell{aspect-ratio:1;background:var(--hole);border-radius:50%;position:relative;overflow:hidden;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+  .disc{position:absolute;inset:6%;border-radius:50%;}
+  .disc.R{background:radial-gradient(circle at 32% 28%,#ff8aa6 0,var(--red) 45%,#9f1239 100%);box-shadow:inset 0 0 0 4px rgba(251,191,36,.55)}
+  .disc.G{background:radial-gradient(circle at 32% 28%,#86efac 0,var(--green) 45%,#14532d 100%);box-shadow:inset 0 0 0 4px rgba(251,191,36,.55)}
+  .disc.drop{animation:drop .45s cubic-bezier(.35,.0,.6,1) both}
+  @keyframes drop{from{transform:translateY(calc(var(--rows) * -105%))}60%{}to{transform:none}}
+  .disc.win{animation:pulse .7s ease-in-out infinite alternate}
+  @keyframes pulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.08);filter:brightness(1.35)}}
+  .cell.hot{outline:2px dashed rgba(251,191,36,.0)}
+  .hint{font-size:.8rem;opacity:.7;text-align:center}
+  .code{font-family:ui-monospace,Menlo,monospace}
+  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center}
+  .hidden{display:none!important}
+  .me{display:inline-block;font-size:.78rem;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.15);margin-left:6px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+
+<h1>🎄 Forza <span>4</span> di Natale 🎅</h1>
+<p class="sub">Allinea quattro palline e vinci!</p>
+
+<main>
+  <!-- Schermata iniziale -->
+  <section id="setup" class="card">
+    <h2>Come vuoi giocare?</h2>
+    <div class="row" style="flex-direction:column">
+      <button class="red" id="btnStart">🔴 Sfida un amico (inizio io)</button>
+      <button class="gold" id="btnLocal">📱 Sullo stesso telefono</button>
+    </div>
+    <p style="margin-top:14px"><b>Hai ricevuto un codice dal tuo amico?</b> Incollalo qui per entrare nella partita:</p>
+    <div class="row">
+      <input type="text" id="joinInput" placeholder="FORZA4-..." autocomplete="off" autocapitalize="characters">
+    </div>
+    <button class="green" id="btnJoin" style="margin-top:8px">🟢 Entra nella partita</button>
+    <div class="msg" id="joinMsg"></div>
+  </section>
+
+  <!-- Partita -->
+  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:14px;align-items:center">
+    <div class="status" id="status"></div>
+    <div id="boardWrap"><div id="board" role="grid" aria-label="Tabellone Forza 4"></div></div>
+
+    <div id="online" class="card hidden">
+      <div id="sendBox" class="hidden">
+        <h2>📤 Invia la tua mossa</h2>
+        <p>Copia questo codice e mandalo al tuo amico (WhatsApp, SMS...).</p>
+        <input type="text" id="codeOut" class="code" readonly>
+        <button class="gold" id="btnCopy" style="margin-top:8px">Copia codice</button>
+      </div>
+      <div id="recvBox" class="hidden">
+        <h2>📥 Aspetta la mossa dell'avversario</h2>
+        <p>Quando ti arriva il suo codice, incollalo qui:</p>
+        <input type="text" id="codeIn" class="code" placeholder="FORZA4-..." autocomplete="off" autocapitalize="characters">
+        <button class="green" id="btnApply" style="margin-top:8px">Applica la mossa</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <button class="ghost" id="btnNew">↺ Nuova partita</button>
+  </section>
+</main>
+
+<script>
+(function(){
+  const COLS=7, ROWS=6, PREFIX="FORZA4-", KEY="forza4-natale-v1";
+  const NAMES={R:"Rosso",G:"Verde"};
+  const $=id=>document.getElementById(id);
+
+  // ---- neve ----
+  (function(){
+    const s=$("snow");
+    for(let i=0;i<40;i++){
+      const e=document.createElement("i"), z=2+Math.random()*4;
+      e.style.left=Math.random()*100+"%";
+      e.style.width=e.style.height=z+"px";
+      e.style.animationDuration=(7+Math.random()*10)+"s";
+      e.style.animationDelay=(-Math.random()*15)+"s";
+      e.style.setProperty("--dx",(Math.random()*60-30)+"px");
+      s.appendChild(e);
+    }
+  })();
+
+  // ---- stato ----
+  let moves="";       // stringa di colonne 1-7, la prima mossa e' del Rosso
+  let mySide=null;    // "R", "G" oppure "both" (stesso telefono)
+  let lastDrop=-1;    // indice mossa da animare
+
+  function save(){ try{localStorage.setItem(KEY,JSON.stringify({moves,mySide}));}catch(e){} }
+  function load(){
+    try{
+      const d=JSON.parse(localStorage.getItem(KEY)||"null");
+      if(d && typeof d.moves==="string" && /^[1-7]*$/.test(d.moves) && replay(d.moves) && ["R","G","both",null].includes(d.mySide)){
+        moves=d.moves; mySide=d.mySide;
+      }
+    }catch(e){}
+  }
+
+  // Riproduce una sequenza di mosse. Restituisce null se non valida.
+  function replay(seq){
+    const grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+    const pos=[]; let result={winner:null,line:null,full:false};
+    for(let i=0;i<seq.length;i++){
+      if(result.winner) return null;      // mosse dopo la vittoria
+      const c=+seq[i]-1, color=i%2===0?"R":"G";
+      let r=ROWS-1; while(r>=0 && grid[r][c]) r--;
+      if(r<0) return null;                // colonna piena
+      grid[r][c]=color; pos.push([r,c]);
+      const line=findLine(grid,r,c,color);
+      if(line) result.winner=color, result.line=line;
+    }
+    result.full = !result.winner && seq.length===ROWS*COLS;
+    return {grid,pos,...result};
+  }
+  function findLine(g,r,c,color){
+    for(const [dr,dc] of [[0,1],[1,0],[1,1],[1,-1]]){
+      const cells=[[r,c]];
+      for(const s of [1,-1]){
+        let rr=r+dr*s, cc=c+dc*s;
+        while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&g[rr][cc]===color){cells.push([rr,cc]); rr+=dr*s; cc+=dc*s;}
+      }
+      if(cells.length>=4) return cells;
+    }
+    return null;
+  }
+  const turnOf=()=>moves.length%2===0?"R":"G";
+
+  // ---- costruzione tabellone ----
+  const board=$("board");
+  const cellEls=[];
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const d=document.createElement("div");
+      d.className="cell"; d.dataset.c=c; d.setAttribute("role","gridcell");
+      board.appendChild(d); cellEls.push(d);
+    }
+  }
+  board.addEventListener("click",e=>{
+    const el=e.target.closest(".cell"); if(!el) return;
+    play(+el.dataset.c);
+  });
+
+  function canPlay(){
+    const st=replay(moves); if(!st||st.winner||st.full) return false;
+    return mySide==="both" || mySide===turnOf();
+  }
+  function play(c){
+    if(!canPlay()){ if(mySide && mySide!=="both") flash("Non è il tuo turno: aspetta la mossa dell'avversario."); return; }
+    const next=moves+(c+1), st=replay(next);
+    if(!st){ flash("Colonna piena!"); return; }
+    moves=next; lastDrop=moves.length-1; save(); render(); flash("");
+  }
+
+  // ---- rendering ----
+  function render(){
+    const inGame = mySide!==null;
+    $("setup").classList.toggle("hidden",inGame);
+    $("game").classList.toggle("hidden",!inGame);
+    if(!inGame) return;
+
+    const st=replay(moves);
+    const winSet=new Set(st.line? st.line.map(p=>p[0]*COLS+p[1]):[]);
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+      const el=cellEls[r*COLS+c], color=st.grid[r][c];
+      let disc=el.firstElementChild;
+      if(!color){ if(disc) disc.remove(); continue; }
+      const idx=st.pos.findIndex(p=>p[0]===r&&p[1]===c);
+      if(!disc||!disc.classList.contains(color)){
+        if(disc) disc.remove();
+        disc=document.createElement("div"); disc.className="disc "+color;
+        if(idx===lastDrop){ disc.classList.add("drop"); disc.style.setProperty("--rows",r+1); }
+        el.appendChild(disc);
+      }
+      disc.classList.toggle("win",winSet.has(r*COLS+c));
+    }
+    lastDrop=-1;
+
+    // stato
+    const dot=k=>`<span class="dot ${k}"></span>`;
+    let t;
+    if(st.winner){
+      const mine = mySide==="both"||mySide===st.winner;
+      t = (mySide==="both") ? `🏆 Vince ${dot(st.winner)}${NAMES[st.winner]}!`
+        : mine ? `🏆 Hai vinto! ${dot(st.winner)}` : `😅 Ha vinto l'avversario ${dot(st.winner)}`;
+    } else if(st.full){ t="🤝 Pareggio!"; }
+    else if(mySide==="both"){ t=`Tocca a ${dot(turnOf())}${NAMES[turnOf()]}`; }
+    else if(mySide===turnOf()){ t=`${dot(mySide)}Tocca a te!`; }
+    else { t=`${dot(turnOf())}Aspetta l'avversario...`; }
+    const meBadge = (mySide==="R"||mySide==="G") ? `<span class="me">${NAMES[mySide]}</span>` : "";
+    $("status").innerHTML=t+meBadge;
+
+    // pannello online
+    const online = mySide==="R"||mySide==="G";
+    $("online").classList.toggle("hidden",!online);
+    if(online){
+      const over=st.winner||st.full;
+      const myTurn = mySide===turnOf() && !over;
+      const iJustMoved = moves.length>0 && (moves.length-1)%2===(mySide==="R"?0:1);
+      $("sendBox").classList.toggle("hidden",!(moves.length>0 && (iJustMoved||over)));
+      $("recvBox").classList.toggle("hidden",myTurn||over);
+      $("codeOut").value=PREFIX+moves;
+    }
+  }
+
+  let flashT; function flash(m){ $("msg").textContent=m; clearTimeout(flashT); if(m) flashT=setTimeout(()=>$("msg").textContent="",4000); }
+
+  // ---- import codice avversario ----
+  function parseCode(txt){
+    const m=/FORZA4-([1-7]*)/i.exec(txt||""); return m?m[1]:null;
+  }
+  function applyCode(txt,setMsg){
+    const seq=parseCode(txt);
+    if(seq===null){ setMsg("Codice non valido. Deve iniziare con FORZA4-"); return false; }
+    const st=replay(seq);
+    if(!st){ setMsg("Codice non valido (mosse impossibili)."); return false; }
+    if(mySide===null){
+      // entro per la prima volta: gioco con il colore di chi deve muovere
+      if(st.winner||st.full){ setMsg("Questa partita è già finita."); return false; }
+      mySide = seq.length%2===0?"R":"G";
+      moves=seq; lastDrop=seq.length-1; save(); render(); return true;
+    }
+    if(seq===moves){ setMsg("Hai già questa mossa: aspetta il prossimo codice."); return false; }
+    if(!(seq.length>moves.length && seq.startsWith(moves))){ setMsg("Questo codice non appartiene alla partita in corso."); return false; }
+    const lastMover=(seq.length-1)%2===0?"R":"G";
+    if(lastMover===mySide){ setMsg("Questo è il tuo codice: serve quello dell'avversario!"); return false; }
+    moves=seq; lastDrop=seq.length-1; save(); render(); setMsg(""); return true;
+  }
+
+  // ---- bottoni ----
+  $("btnStart").onclick=()=>{ moves=""; mySide="R"; save(); render(); };
+  $("btnLocal").onclick=()=>{ moves=""; mySide="both"; save(); render(); };
+  $("btnJoin").onclick=()=>{
+    if(applyCode($("joinInput").value,m=>$("joinMsg").textContent=m)) $("joinInput").value="";
+  };
+  $("btnApply").onclick=()=>{
+    if(applyCode($("codeIn").value,flash)) $("codeIn").value="";
+  };
+  $("btnCopy").onclick=async()=>{
+    const v=$("codeOut").value, inp=$("codeOut");
+    try{ await navigator.clipboard.writeText("🎄 Forza 4: "+v); flash("Copiato! Incollalo nella chat. 🎁"); }
+    catch(e){ inp.focus(); inp.select(); inp.setSelectionRange(0,999); flash("Seleziona e copia il codice a mano."); }
+  };
+  $("btnNew").onclick=()=>{
+    const st=replay(moves);
+    if(moves.length>0 && !(st.winner||st.full) && !window.__confirmNew){
+      window.__confirmNew=true; $("btnNew").textContent="Sicuro? Tocca ancora per ricominciare";
+      setTimeout(()=>{window.__confirmNew=false;$("btnNew").textContent="↺ Nuova partita";},3500); return;
+    }
+    window.__confirmNew=false; $("btnNew").textContent="↺ Nuova partita";
+    moves=""; mySide=null; save(); render();
+  };
+
+  load(); render();
+})();
+</script>
+</body>
+</html>
