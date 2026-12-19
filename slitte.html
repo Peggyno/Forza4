@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Battaglia delle slitte</title>
+<meta name="claude:search" content="Battaglia navale a tema natalizio per due giocatori su due smartphone: ognuno nasconde la propria flotta di slitte su una griglia 8x8 e a turno si cerca di affondare le slitte dell'avversario. Si crea una stanza con un codice breve e l'amico entra dal suo telefono, con le mosse in tempo reale. Neve, ghiaccio, regali e renne.">
+<style>
+  :root{
+    --bg1:#0b1f3a; --bg2:#14305a; --sea1:#0e7490; --sea2:#0c4a6e; --gold:#fbbf24;
+    --red:#e11d48; --green:#16a34a; --txt:#f8fafc;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:12px;overflow-x:hidden;
+  }
+  h1{margin:6px 0 0;font-size:clamp(1.4rem,6vw,2rem);text-align:center}
+  h1 span{color:var(--gold)}
+  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:1.05rem}
+  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;color:#fff;background:#1d4ed8;width:100%;min-height:46px}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:default}
+  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
+  button.ghost{background:rgba(255,255,255,.14)}
+  .row{display:flex;gap:8px;width:100%}
+  .row>*{flex:1}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
+  #joinCode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
+  .status{font-size:1.1rem;font-weight:700;text-align:center;min-height:1.5em;width:100%}
+  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center}
+  .hidden{display:none!important}
+  .net{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .nd{width:12px;height:12px;border-radius:50%;background:#f59e0b;flex:none}
+  .nd.ok{background:#22c55e} .nd.bad{background:#ef4444}
+  .room{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--gold);margin:8px 0 4px}
+
+  .lbl{width:100%;font-size:.85rem;font-weight:700;opacity:.9;display:flex;justify-content:space-between;margin-bottom:4px}
+  .grid{
+    display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:100%;
+    background:linear-gradient(160deg,#bae6fd,#7dd3fc);padding:4px;border-radius:14px;border:3px solid var(--gold);
+    box-shadow:0 8px 24px rgba(0,0,0,.45);touch-action:manipulation;
+  }
+  .grid.small{width:72%;margin:0 auto}
+  .c{aspect-ratio:1;border-radius:6px;position:relative;display:flex;align-items:center;justify-content:center;
+     background:linear-gradient(160deg,var(--sea1),var(--sea2));font-size:clamp(14px,5vw,22px);line-height:1;user-select:none}
+  .grid.small .c{font-size:clamp(10px,3.4vw,15px)}
+  .grid.fire .c:not(.shot):active{filter:brightness(1.4)}
+  .c.ship{background:linear-gradient(160deg,#b45309,#78350f);box-shadow:inset 0 0 0 2px #fbbf24}
+  .c.hit{background:linear-gradient(160deg,#ef4444,#7f1d1d)!important}
+  .c.sunk{background:linear-gradient(160deg,#4b5563,#111827)!important;box-shadow:inset 0 0 0 2px #ef4444}
+  .c.miss{background:linear-gradient(160deg,#e0f2fe,#bae6fd)}
+  .c.reveal{background:linear-gradient(160deg,rgba(180,83,9,.7),rgba(120,53,15,.7));box-shadow:inset 0 0 0 2px rgba(251,191,36,.6)}
+  .c.pend{animation:blink .6s infinite alternate}
+  @keyframes blink{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .chip{display:inline-flex;gap:2px;padding:8px;border-radius:10px;background:rgba(255,255,255,.12);border:2px solid transparent;width:auto;min-height:0}
+  .chip i{display:block;width:16px;height:16px;border-radius:4px;background:linear-gradient(160deg,#b45309,#78350f);box-shadow:inset 0 0 0 1px #fbbf24}
+  .chip.sel{border-color:var(--gold)}
+  .chip.done{opacity:.35}
+  .stats{display:flex;justify-content:space-around;width:100%;font-size:.9rem;font-weight:600}
+
+  .back{position:relative;z-index:2;align-self:flex-start;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;opacity:.85;background:rgba(255,255,255,.12);padding:8px 12px;border-radius:999px}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<a class="back" href="index.html">← Tutti i giochi</a>
+<h1>🛷 Battaglia delle <span>slitte</span> ❄️</h1>
+<p class="sub">Affonda le slitte di Babbo... ehm, dell'avversario!</p>
+
+<main>
+  <!-- schermata iniziale -->
+  <section id="setup" style="width:100%;display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <h2>🔴 Crea una stanza</h2>
+      <p>Ottieni un codice da dare al tuo amico. Ognuno vede solo la propria flotta.</p>
+      <button class="red" id="btnCreate">Crea stanza</button>
+    </div>
+    <div class="card">
+      <h2>🟢 Entra in una stanza</h2>
+      <p>Il tuo amico ti ha dato un codice? Scrivilo qui:</p>
+      <input type="text" id="joinCode" maxlength="5" placeholder="CODICE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="green" id="btnEnter" style="margin-top:8px">Entra</button>
+      <div class="msg" id="enterMsg"></div>
+    </div>
+  </section>
+
+  <!-- partita -->
+  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+    <div class="card" id="net">
+      <div class="net"><span class="nd" id="netDot"></span><span id="netText">Connessione...</span></div>
+      <div id="roomBox" class="hidden">
+        <div class="room" id="roomCode"></div>
+        <button class="gold" id="btnInvite">Copia invito per l'amico</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <!-- piazzamento -->
+    <div id="placeBox" class="card hidden">
+      <h2>Piazza la tua flotta</h2>
+      <p>Scegli una slitta, poi tocca la casella dove metterla. Tocca una slitta già piazzata per riprenderla.</p>
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <button class="ghost" id="btnRot">↻ Orizzontale</button>
+        <button class="ghost" id="btnRand">🎲 Casuale</button>
+        <button class="ghost" id="btnClear">✕ Svuota</button>
+      </div>
+      <button class="green" id="btnReady" style="margin-top:8px" disabled>Pronto! ✔</button>
+    </div>
+
+    <div id="enemyWrap" style="width:100%" class="hidden">
+      <div class="lbl"><span>🎯 Mare nemico</span><span id="enemyCount"></span></div>
+      <div class="grid fire" id="enemy"></div>
+    </div>
+
+    <div id="mineWrap" style="width:100%">
+      <div class="lbl"><span>🛷 La tua flotta</span><span id="mineCount"></span></div>
+      <div class="grid" id="mine"></div>
+    </div>
+
+    <div class="msg" id="msg"></div>
+    <div class="row">
+      <button class="ghost" id="btnNew">↺ Rivincita</button>
+      <button class="ghost" id="btnMenu">⌂ Menu</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+  const N=8, FLEET=[4,3,3,2,2], KEY="slitte-natale-v1";
+  const ROOM_PREFIX="slitte-natale-", ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const PEER_OPTS=window.__PEER_OPTS||{};
+  const $=id=>document.getElementById(id);
+
+  // neve
+  (function(){
+    const s=$("snow");
+    for(let i=0;i<36;i++){
+      const e=document.createElement("i"), z=2+Math.random()*4;
+      e.style.left=Math.random()*100+"%"; e.style.width=e.style.height=z+"px";
+      e.style.animationDuration=(7+Math.random()*10)+"s"; e.style.animationDelay=(-Math.random()*15)+"s";
+      e.style.setProperty("--dx",(Math.random()*60-30)+"px"); s.appendChild(e);
+    }
+  })();
+
+  // ---------- stato ----------
+  function fresh(round){
+    return {round, ships:FLEET.map(()=>null), ready:false, oppReady:false,
+            incoming:{}, shots:{}, oppSunk:[], pending:null, over:false, winner:null, oppFleet:null};
+  }
+  let S=fresh(0), role=null, room=null;
+  let sel=0, horiz=true;
+
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify({role,room,S})); }catch(e){} }
+  const okCell=p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[0]<N&&p[1]>=0&&p[1]<N;
+  function validState(s){
+    try{
+      return s && Number.isInteger(s.round) && Array.isArray(s.ships) && s.ships.length===FLEET.length
+        && s.ships.every((x,i)=>x===null||(Array.isArray(x)&&x.length===FLEET[i]&&x.every(okCell)))
+        && typeof s.ready==="boolean" && typeof s.oppReady==="boolean" && typeof s.over==="boolean"
+        && s.incoming&&typeof s.incoming==="object" && s.shots&&typeof s.shots==="object"
+        && Array.isArray(s.oppSunk) && s.oppSunk.every(a=>Array.isArray(a)&&a.every(okCell))
+        && (s.pending===null||okCell(s.pending)) && (s.winner===null||s.winner==="me"||s.winner==="opp")
+        && (s.oppFleet===null||(Array.isArray(s.oppFleet)&&s.oppFleet.every(okCell)));
+    }catch(e){ return false; }
+  }
+  function load(){
+    try{
+      const d=JSON.parse(localStorage.getItem(KEY)||"null");
+      if(d && (d.role==="H"||d.role==="G") && /^[A-Z0-9]{5}$/.test(d.room||"") && validState(d.S)){
+        role=d.role; room=d.room; S=d.S;
+      }
+    }catch(e){}
+  }
+
+  // ---------- logica ----------
+  const key=(r,c)=>r+","+c;
+  const shipAt=(r,c)=>S.ships.findIndex(s=>s&&s.some(p=>p[0]===r&&p[1]===c));
+  const allPlaced=()=>S.ships.every(Boolean);
+  const shipSunk=i=>S.ships[i]&&S.ships[i].every(p=>S.incoming[key(p[0],p[1])]==="hit");
+  const mySunkCount=()=>S.ships.filter((s,i)=>s&&shipSunk(i)).length;
+  const phase=()=>S.over?"over":(S.ready&&S.oppReady?"battle":"place");
+  function myTurn(){
+    if(phase()!=="battle"||S.pending) return false;
+    const f=Object.keys(S.shots).length, g=Object.keys(S.incoming).length;
+    return role==="H"? f===g : g===f+1;
+  }
+
+  function shipCells(len,r,c,h){
+    // se esce dalla griglia la sposto per farla entrare
+    if(h) c=Math.min(c,N-len); else r=Math.min(r,N-len);
+    return Array.from({length:len},(_,i)=>h?[r,c+i]:[r+i,c]);
+  }
+  function place(idx,cells){
+    const occupied=new Set();
+    S.ships.forEach((s,i)=>{ if(s&&i!==idx) s.forEach(p=>occupied.add(key(p[0],p[1]))); });
+    if(cells.some(p=>occupied.has(key(p[0],p[1])))) return false;
+    S.ships[idx]=cells; return true;
+  }
+  function randomFleet(){
+    S.ships=FLEET.map(()=>null);
+    FLEET.forEach((len,i)=>{
+      for(let tries=0;tries<500;tries++){
+        const h=Math.random()<.5, r=Math.floor(Math.random()*N), c=Math.floor(Math.random()*N);
+        if(place(i,shipCells(len,r,c,h))) break;
+      }
+    });
+  }
+  const nextUnplaced=()=>S.ships.findIndex(s=>!s);
+
+  // ---------- griglie ----------
+  function buildGrid(el,onTap){
+    const cells=[];
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+      const d=document.createElement("div"); d.className="c"; d.dataset.r=r; d.dataset.c=c; el.appendChild(d); cells.push(d);
+    }
+    el.addEventListener("click",e=>{ const t=e.target.closest(".c"); if(t) onTap(+t.dataset.r,+t.dataset.c); });
+    return cells;
+  }
+  const mineCells=buildGrid($("mine"),(r,c)=>tapMine(r,c));
+  const enemyCells=buildGrid($("enemy"),(r,c)=>tapEnemy(r,c));
+
+  function tapMine(r,c){
+    if(phase()!=="place"||S.ready) return;
+    const i=shipAt(r,c);
+    if(i>=0){ S.ships[i]=null; sel=i; save(); render(); return; }          // riprendo la slitta
+    if(sel<0||S.ships[sel]){ sel=nextUnplaced(); }
+    if(sel<0) return;
+    if(!place(sel,shipCells(FLEET[sel],r,c,horiz))){ flash("Non ci sta lì: c'è un'altra slitta."); return; }
+    sel=nextUnplaced(); save(); render();
+  }
+  function tapEnemy(r,c){
+    if(!myTurn()){ if(phase()==="battle") flash(S.pending?"Aspetto la risposta...":"Non è il tuo turno."); return; }
+    const k=key(r,c); if(S.shots[k]) return;
+    S.pending=[r,c]; save(); render(); sendShot();
+  }
+
+  // ---------- rendering ----------
+  let msgT; function flash(m){ $("msg").textContent=m; clearTimeout(msgT); if(m) msgT=setTimeout(()=>$("msg").textContent="",3500); }
+
+  function render(){
+    const inGame = role!==null;
+    $("setup").classList.toggle("hidden",inGame);
+    $("game").classList.toggle("hidden",!inGame);
+    if(!inGame) return;
+
+    // rete
+    $("roomBox").classList.toggle("hidden",!(room&&role==="H"&&!connected));
+    $("roomCode").textContent=room||"";
+    $("netDot").className="nd"+(connected?" ok":(netBad?" bad":""));
+    $("netText").textContent=connected?"Collegato con l'amico ✓":netText;
+
+    const ph=phase();
+    $("placeBox").classList.toggle("hidden",!(ph==="place"&&!S.ready));
+    $("enemyWrap").classList.toggle("hidden",ph==="place");
+    $("mine").classList.toggle("small",ph!=="place");
+
+    // chips
+    const chips=$("chips"); chips.textContent="";
+    FLEET.forEach((len,i)=>{
+      const b=document.createElement("button");
+      b.className="chip"+(i===sel?" sel":"")+(S.ships[i]?" done":"");
+      for(let k=0;k<len;k++) b.appendChild(document.createElement("i"));
+      b.onclick=()=>{ if(S.ships[i]){ S.ships[i]=null; save(); } sel=i; render(); };
+      chips.appendChild(b);
+    });
+    $("btnRot").textContent=horiz?"↻ Orizzontale":"↻ Verticale";
+    $("btnReady").disabled=!allPlaced();
+
+    // mia flotta
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+      const el=mineCells[r*N+c], k=key(r,c), i=shipAt(r,c), inc=S.incoming[k];
+      let cls="c", txt="";
+      if(i>=0){ cls+=" ship"; if(S.ships[i][0][0]===r&&S.ships[i][0][1]===c) txt="🛷"; }
+      if(inc==="hit"){ cls+=" hit"+(shipSunk(i)?" sunk":""); txt="💥"; }
+      else if(inc==="miss"){ cls+=" miss"; txt="❄️"; }
+      el.className=cls; el.textContent=txt;
+    }
+    // mare nemico
+    const sunkSet=new Set(); S.oppSunk.forEach(a=>a.forEach(p=>sunkSet.add(key(p[0],p[1]))));
+    const revSet=new Set((S.oppFleet||[]).map(p=>key(p[0],p[1])));
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+      const el=enemyCells[r*N+c], k=key(r,c), sh=S.shots[k];
+      let cls="c", txt="";
+      if(sh==="hit"){ cls+=" shot hit"+(sunkSet.has(k)?" sunk":""); txt="💥"; }
+      else if(sh==="miss"){ cls+=" shot miss"; txt="❄️"; }
+      else if(revSet.has(k)){ cls+=" reveal"; txt="🛷"; }
+      if(S.pending&&S.pending[0]===r&&S.pending[1]===c) cls+=" pend";
+      el.className=cls; el.textContent=txt;
+    }
+    $("enemy").classList.toggle("fire",myTurn());
+    $("enemyCount").textContent=`Affondate: ${S.oppSunk.length}/${FLEET.length}`;
+    $("mineCount").textContent=`Rimaste: ${FLEET.length-mySunkCount()}/${FLEET.length}`;
+
+    // stato
+    let t;
+    if(ph==="over") t = S.winner==="me" ? "🏆 Hai vinto! Flotta nemica affondata!" : "😅 Hanno affondato tutte le tue slitte!";
+    else if(ph==="battle") t = myTurn() ? "🎯 Tocca a te: spara!" : (S.pending?"💨 Colpo in volo...":"⏳ Spara l'avversario...");
+    else if(S.ready) t = S.oppReady ? "" : "Flotta pronta! Aspetto che l'amico sia pronto...";
+    else t = "Piazza le tue 5 slitte";
+    $("status").textContent=t;
+  }
+
+  // ---------- rete (PeerJS) ----------
+  let peer=null, conn=null, connected=false, retryT=null, netText="Connessione...", netBad=false;
+  function setNet(t,bad){ netText=t; netBad=!!bad; render(); }
+  function genCode(){ let s=""; for(let i=0;i<5;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; }
+  const libOk=()=>typeof Peer!=="undefined";
+  function destroyPeer(){
+    clearTimeout(retryT); connected=false;
+    try{ if(conn) conn.close(); }catch(e){}
+    try{ if(peer) peer.destroy(); }catch(e){}
+    peer=null; conn=null;
+  }
+  function send(o){ if(conn&&connected){ try{ conn.send(Object.assign({round:S.round},o)); }catch(e){} } }
+  function sendShot(){ if(S.pending) send({t:"shot",r:S.pending[0],c:S.pending[1]}); }
+  function sendReady(){ if(S.ready) send({t:"ready"}); }
+  function sendReveal(){ send({t:"reveal",cells:[].concat(...S.ships.filter(Boolean))}); }
+
+  function setupConn(c){
+    conn=c;
+    const onOpen=()=>{
+      if(conn!==c) return;
+      connected=true; clearTimeout(retryT); setNet("Collegato");
+      send({t:"hello"}); sendReady(); sendShot(); if(S.over) sendReveal();
+    };
+    if(c.open) onOpen(); else c.on("open",onOpen);
+    c.on("data",onData);
+    c.on("close",()=>{
+      if(conn!==c) return;
+      connected=false; setNet("Amico scollegato. Riprovo...",true);
+      if(role==="G") scheduleDial();
+    });
+    c.on("error",()=>{});
+  }
+
+  function replyFor(r,c){
+    const k=key(r,c), v=S.incoming[k];
+    const i=shipAt(r,c);
+    let res=v==="miss"?"miss":"hit", cells;
+    if(v==="hit"&&shipSunk(i)){ res="sunk"; cells=S.ships[i]; }
+    const over=S.ships.every((s,j)=>shipSunk(j));
+    return {t:"res",r,c,res,cells,over};
+  }
+  function onData(d){
+    if(!d||typeof d!=="object"||!Number.isInteger(d.round)||d.round<0||d.round>1e6) return;
+    if(d.round>S.round){ // l'altro ha iniziato una nuova partita
+      if(d.t==="new"||d.t==="hello"){ S=fresh(d.round); sel=0; save(); render(); if(d.t==="hello") return; } else return;
+    }
+    if(d.round<S.round) return;
+    if(d.t==="new"||d.t==="hello") return;
+    if(d.t==="ready"){ S.oppReady=true; save(); render(); }
+    else if(d.t==="shot"){
+      if(!okCell([d.r,d.c])) return;
+      if(phase()==="place"&&S.ready) S.oppReady=true;           // ordine garantito: era pronto
+      if(phase()==="place") return;
+      const k=key(d.r,d.c);
+      if(!S.incoming[k]){
+        S.incoming[k]=shipAt(d.r,d.c)>=0?"hit":"miss";
+        if(S.incoming[k]==="hit"){ try{navigator.vibrate&&navigator.vibrate(120);}catch(e){} }
+      }
+      const rep=replyFor(d.r,d.c);
+      if(rep.over&&!S.over){ S.over=true; S.winner="opp"; }
+      save(); render(); send(rep);
+      if(S.over) sendReveal();
+    }
+    else if(d.t==="res"){
+      if(!okCell([d.r,d.c])||!["miss","hit","sunk"].includes(d.res)) return;
+      const k=key(d.r,d.c);
+      S.shots[k]=d.res==="miss"?"miss":"hit";
+      if(S.pending&&S.pending[0]===d.r&&S.pending[1]===d.c) S.pending=null;
+      if(d.res==="sunk"&&Array.isArray(d.cells)&&d.cells.length<=4&&d.cells.every(okCell)){
+        d.cells.forEach(p=>S.shots[key(p[0],p[1])]="hit");
+        if(!S.oppSunk.some(a=>a.some(p=>d.cells.some(q=>q[0]===p[0]&&q[1]===p[1])))) S.oppSunk.push(d.cells);
+      }
+      if(d.over===true&&!S.over){ S.over=true; S.winner="me"; sendReveal(); }
+      save(); render();
+    }
+    else if(d.t==="reveal"){
+      if(Array.isArray(d.cells)&&d.cells.length<=FLEET.reduce((a,b)=>a+b,0)&&d.cells.every(okCell)&&S.over){ S.oppFleet=d.cells; save(); render(); }
+    }
+  }
+
+  function startHost(code,restoring,attempt){
+    attempt=attempt||0;
+    role="H"; room=code; connected=false; setNet("Aspetto il tuo amico..."); save();
+    try{ peer=new Peer(ROOM_PREFIX+code,PEER_OPTS); }catch(e){ setNet("Impossibile creare la stanza",true); return; }
+    const p=peer;
+    p.on("open",()=>{ if(peer===p&&!connected) setNet("Stanza pronta: aspetto il tuo amico..."); });
+    p.on("connection",c=>{
+      if(peer!==p) return;
+      if(conn&&conn!==c){ const o=conn; conn=null; try{o.close();}catch(e){} }
+      setupConn(c);
+    });
+    p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+    p.on("error",err=>{
+      if(peer!==p) return;
+      if(err.type==="unavailable-id"){
+        destroyPeer();
+        if(restoring&&attempt<5) setTimeout(()=>{ if(role==="H") startHost(code,true,attempt+1); },3000);
+        else { S=fresh(S.round); startHost(genCode(),false,0); }
+      } else if(["network","server-error","socket-error","socket-closed"].includes(err.type)) setNet("Problema di rete. Riprovo...",true);
+      else setNet("Errore: "+err.type,true);
+    });
+  }
+  function startGuest(code){
+    role="G"; room=code; connected=false; setNet("Mi collego alla stanza "+code+"..."); save();
+    try{ peer=new Peer(PEER_OPTS); }catch(e){ setNet("Impossibile collegarsi",true); return; }
+    const p=peer;
+    p.on("open",()=>{ if(peer===p) dial(); });
+    p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+    p.on("error",err=>{
+      if(peer!==p) return;
+      if(err.type==="peer-unavailable"){ setNet("Stanza non trovata: controlla il codice o aspetta che l'amico la crei.",true); scheduleDial(); }
+      else if(["network","server-error","socket-error","socket-closed"].includes(err.type)) setNet("Problema di rete. Riprovo...",true);
+      else setNet("Errore: "+err.type,true);
+    });
+  }
+  function dial(){
+    if(connected||!peer||peer.destroyed||role!=="G") return;
+    if(peer.disconnected){ try{peer.reconnect();}catch(e){} return; }
+    if(conn&&!conn.open){ const o=conn; conn=null; try{o.close();}catch(e){} }
+    setNet("Mi collego alla stanza "+room+"...");
+    setupConn(peer.connect(ROOM_PREFIX+room,{reliable:true}));
+    scheduleDial();
+  }
+  function scheduleDial(){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(!connected) dial(); },5000); }
+
+  // ---------- bottoni ----------
+  function resetAll(){ destroyPeer(); role=null; room=null; S=fresh(0); sel=0; save(); render(); }
+  $("btnCreate").onclick=()=>{
+    if(!libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    S=fresh(0); sel=0; startHost(genCode(),false,0);
+  };
+  $("btnEnter").onclick=()=>{
+    const code=$("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code.length!==5){ $("enterMsg").textContent="Il codice ha 5 caratteri."; return; }
+    if(!libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    S=fresh(0); sel=0; startGuest(code);
+  };
+  $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); });
+  $("btnRot").onclick=()=>{ horiz=!horiz; render(); };
+  $("btnRand").onclick=()=>{ randomFleet(); sel=-1; save(); render(); };
+  $("btnClear").onclick=()=>{ S.ships=FLEET.map(()=>null); sel=0; save(); render(); };
+  $("btnReady").onclick=()=>{ if(!allPlaced()) return; S.ready=true; save(); render(); sendReady(); };
+  $("btnInvite").onclick=async()=>{
+    const url=location.href.split("#")[0]+"#"+room;
+    try{ await navigator.clipboard.writeText("🛷 Sfida a Battaglia delle slitte! Apri "+url+" e se serve inserisci il codice "+room); flash("Invito copiato! Incollalo nella chat. 🎁"); }
+    catch(e){ flash("Il tuo codice è "+room+": dillo al tuo amico."); }
+  };
+  function confirmBtn(btn,label,action,need){
+    btn.onclick=()=>{
+      if(need()&&!btn._c){ btn._c=true; btn.textContent="Sicuro? Tocca ancora"; setTimeout(()=>{btn._c=false;btn.textContent=label;},3500); return; }
+      btn._c=false; btn.textContent=label; action();
+    };
+  }
+  const inProgress=()=>S.ready&&!S.over;
+  confirmBtn($("btnNew"),"↺ Rivincita",()=>{
+    S=fresh(S.round+1); sel=0; save(); render(); send({t:"new"});
+  },inProgress);
+  confirmBtn($("btnMenu"),"⌂ Menu",resetAll,()=>true);
+
+  // ---------- avvio ----------
+  load();
+  const h=(location.hash||"").replace("#","").toUpperCase();
+  if(/^[A-Z0-9]{5}$/.test(h)&&role===null){ $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!"; }
+  sel=nextUnplaced();
+  if(role&&room&&libOk()){ if(role==="H") startHost(room,true,0); else startGuest(room); }
+  else if(role){ role=null; room=null; S=fresh(0); save(); render(); }
+  else render();
+})();
+</script>
+</body>
+</html>

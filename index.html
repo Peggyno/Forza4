@@ -3,477 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Forza 4 di Natale</title>
-<meta name="claude:search" content="Forza 4 (Connect Four) a tema natalizio per due giocatori, giocabile da smartphone nel browser. Si crea una stanza con un codice breve e l'amico entra dal suo telefono: le mosse arrivano in tempo reale. In alternativa si gioca scambiandosi codici o a turno su uno stesso telefono. Neve che cade, palline rosse e verdi con bordo dorato.">
+<title>Giochini di Natale</title>
+<meta name="claude:search" content="Menu di giochi natalizi da giocare in due, ognuno dal proprio smartphone, direttamente dal browser. Per ora ci sono Forza 4 e la Battaglia delle slitte; altri giochi arriveranno. Sfondo notturno con neve che cade, carte colorate per scegliere il gioco.">
 <style>
-  :root{
-    --bg1:#0b1f3a; --bg2:#14305a; --board:#1d4ed8; --board-d:#1536a3;
-    --red:#e11d48; --green:#16a34a; --gold:#fbbf24; --hole:#0a1a33; --txt:#f8fafc;
-  }
+  :root{--bg1:#0b1f3a;--bg2:#14305a;--gold:#fbbf24;--txt:#f8fafc}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;min-height:100%;}
+  html,body{margin:0;min-height:100%}
   body{
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
     background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
-    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
-    display:flex;flex-direction:column;align-items:center;gap:14px;overflow-x:hidden;
+    padding:max(18px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:16px;overflow-x:hidden;
   }
-  h1{margin:6px 0 0;font-size:clamp(1.5rem,6vw,2.1rem);text-align:center;letter-spacing:.5px}
-  h1 span{color:var(--gold)}
-  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
   #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
   #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
   @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
-  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;align-items:center}
-  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
-  .card h2{margin:0 0 8px;font-size:1.05rem}
-  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
-  button{font:inherit;border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer;color:#fff;background:var(--board);width:100%;min-height:46px}
-  button:active{transform:scale(.98)}
-  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
-  button.ghost{background:rgba(255,255,255,.14)}
-  .row{display:flex;gap:8px;width:100%}
-  .row>*{flex:1}
-  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
-  .status{font-size:1.15rem;font-weight:700;text-align:center;min-height:1.6em}
-  .dot{display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:-.1em;margin-right:.3em}
-  .dot.R{background:var(--red)} .dot.G{background:var(--green)}
-  #boardWrap{width:min(94vw,440px);}
-  #board{
-    display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(3px,1.2vw,6px);
-    background:linear-gradient(160deg,var(--board),var(--board-d));
-    padding:clamp(6px,2vw,10px);border-radius:18px;border:3px solid var(--gold);
-    box-shadow:0 10px 30px rgba(0,0,0,.5);touch-action:manipulation;
+  header{position:relative;z-index:1;text-align:center;margin-top:10px}
+  h1{margin:0;font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.1}
+  h1 span{color:var(--gold)}
+  .sub{margin:8px 0 0;opacity:.85}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px}
+  .game{
+    display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;text-decoration:none;color:inherit;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);
+    box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .12s;
   }
-  .cell{aspect-ratio:1;background:var(--hole);border-radius:50%;position:relative;overflow:hidden;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
-  .disc{position:absolute;inset:6%;border-radius:50%;}
-  .disc.R{background:radial-gradient(circle at 32% 28%,#ff8aa6 0,var(--red) 45%,#9f1239 100%);box-shadow:inset 0 0 0 4px rgba(251,191,36,.55)}
-  .disc.G{background:radial-gradient(circle at 32% 28%,#86efac 0,var(--green) 45%,#14532d 100%);box-shadow:inset 0 0 0 4px rgba(251,191,36,.55)}
-  .disc.drop{animation:drop .45s cubic-bezier(.35,.0,.6,1) both}
-  @keyframes drop{from{transform:translateY(calc(var(--rows) * -105%))}to{transform:none}}
-  .disc.win{animation:pulse .7s ease-in-out infinite alternate}
-  @keyframes pulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.08);filter:brightness(1.35)}}
-  .code{font-family:ui-monospace,Menlo,monospace}
-  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center;margin-top:4px}
-  .hidden{display:none!important}
-  .me{display:inline-block;font-size:.78rem;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.15);margin-left:6px;font-weight:600}
-  .net{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.95rem}
-  .nd{width:12px;height:12px;border-radius:50%;background:#f59e0b;flex:none}
-  .nd.ok{background:#22c55e} .nd.bad{background:#ef4444}
-  .room{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--gold);margin:8px 0 4px}
-  #joinCode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
-  details{width:100%;background:rgba(255,255,255,.05);border-radius:14px;padding:10px 14px;border:1px solid rgba(255,255,255,.1)}
-  summary{cursor:pointer;font-weight:600;font-size:.92rem;opacity:.9}
-  .sep{opacity:.6;text-align:center;font-size:.85rem}
+  .game:active{transform:scale(.98)}
+  .ico{flex:none;width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:2rem;
+       background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 2px rgba(251,191,36,.6)}
+  .txt{flex:1;min-width:0}
+  .txt b{display:block;font-size:1.1rem}
+  .txt span{display:block;font-size:.88rem;opacity:.8;margin-top:3px;line-height:1.3}
+  .txt .tag{display:inline-block;margin-top:6px;font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(251,191,36,.2);color:var(--gold)}
+  .go{flex:none;font-size:1.4rem;opacity:.7}
+  .soon{opacity:.55;border-style:dashed;box-shadow:none}
+  .soon .ico{background:rgba(255,255,255,.1);box-shadow:none}
+  footer{position:relative;z-index:1;opacity:.6;font-size:.82rem;text-align:center;max-width:380px}
 </style>
 </head>
 <body>
 <div id="snow" aria-hidden="true"></div>
 
-<h1>🎄 Forza <span>4</span> di Natale 🎅</h1>
-<p class="sub">Allinea quattro palline e vinci!</p>
+<header>
+  <h1>🎄 Giochini <span>di Natale</span></h1>
+  <p class="sub">Sfide da fare in due, ognuno dal proprio telefono.</p>
+</header>
 
-<main>
-  <!-- Schermata iniziale -->
-  <section id="setup" style="width:100%;display:flex;flex-direction:column;gap:12px">
-    <div class="card">
-      <h2>🔴 Crea una stanza</h2>
-      <p>Ottieni un codice da dare al tuo amico. Le mosse arrivano subito sull'altro telefono.</p>
-      <button class="red" id="btnCreate">Crea stanza</button>
-    </div>
-    <div class="card">
-      <h2>🟢 Entra in una stanza</h2>
-      <p>Il tuo amico ti ha dato un codice? Scrivilo qui:</p>
-      <input type="text" id="joinCode" maxlength="5" placeholder="CODICE" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <button class="green" id="btnEnter" style="margin-top:8px">Entra</button>
-      <div class="msg" id="enterMsg"></div>
-    </div>
-    <button class="gold" id="btnLocal">📱 Gioca sullo stesso telefono</button>
-    <details>
-      <summary>Non si collega? Gioca scambiandovi i codici</summary>
-      <p style="font-size:.88rem;opacity:.85">Piano B: a ogni mossa vi mandate un codice in chat.</p>
-      <button class="ghost" id="btnStart">Inizio io (Rosso)</button>
-      <p style="margin-top:12px;font-size:.88rem">Hai ricevuto un codice <b>FORZA4-...</b>? Incollalo:</p>
-      <input type="text" id="joinInput" placeholder="FORZA4-..." autocomplete="off" autocapitalize="characters">
-      <button class="ghost" id="btnJoin" style="margin-top:8px">Entra con il codice</button>
-      <div class="msg" id="joinMsg"></div>
-    </details>
-  </section>
+<main id="list"></main>
 
-  <!-- Partita -->
-  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:14px;align-items:center">
-    <div class="status" id="status"></div>
-    <div id="boardWrap"><div id="board" role="grid" aria-label="Tabellone Forza 4"></div></div>
+<footer>Si gioca nel browser, senza installare nulla. Uno crea la stanza, l'altro entra con il codice.</footer>
 
-    <!-- Stanza online -->
-    <div id="net" class="card hidden">
-      <div class="net"><span class="nd" id="netDot"></span><span id="netText">Connessione...</span></div>
-      <div id="roomBox" class="hidden">
-        <div class="room" id="roomCode"></div>
-        <button class="gold" id="btnInvite">Copia invito per l'amico</button>
-      </div>
-      <div class="msg" id="netMsg"></div>
-    </div>
-
-    <!-- Piano B: codici -->
-    <div id="online" class="card hidden">
-      <div id="sendBox" class="hidden">
-        <h2>📤 Invia la tua mossa</h2>
-        <p>Copia questo codice e mandalo al tuo amico (WhatsApp, SMS...).</p>
-        <input type="text" id="codeOut" class="code" readonly>
-        <button class="gold" id="btnCopy" style="margin-top:8px">Copia codice</button>
-      </div>
-      <div id="recvBox" class="hidden">
-        <h2>📥 Aspetta la mossa dell'avversario</h2>
-        <p>Quando ti arriva il suo codice, incollalo qui:</p>
-        <input type="text" id="codeIn" class="code" placeholder="FORZA4-..." autocomplete="off" autocapitalize="characters">
-        <button class="green" id="btnApply" style="margin-top:8px">Applica la mossa</button>
-      </div>
-      <div class="msg" id="msg"></div>
-    </div>
-
-    <div class="row">
-      <button class="ghost" id="btnNew">↺ Rivincita</button>
-      <button class="ghost" id="btnMenu">⌂ Menu</button>
-    </div>
-  </section>
-</main>
-
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function(){
-  const COLS=7, ROWS=6, PREFIX="FORZA4-", KEY="forza4-natale-v2";
-  const ROOM_PREFIX="forza4natale-", ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const NAMES={R:"Rosso",G:"Verde"};
-  const PEER_OPTS=window.__PEER_OPTS||{};
-  const $=id=>document.getElementById(id);
-
-  // ---- neve ----
-  (function(){
-    const s=$("snow");
-    for(let i=0;i<40;i++){
-      const e=document.createElement("i"), z=2+Math.random()*4;
-      e.style.left=Math.random()*100+"%";
-      e.style.width=e.style.height=z+"px";
-      e.style.animationDuration=(7+Math.random()*10)+"s";
-      e.style.animationDelay=(-Math.random()*15)+"s";
-      e.style.setProperty("--dx",(Math.random()*60-30)+"px");
-      s.appendChild(e);
-    }
-  })();
-
-  // ---- stato ----
-  let moves="";        // colonne 1-7, la prima mossa e' del Rosso
-  let mySide=null;     // "R", "G", "both"
-  let mode=null;       // "peer" | "codes" | "local"
-  let room=null;       // codice stanza (peer)
-  let round=0;         // numero partita (per le rivincite)
-  let lastDrop=-1;
-
-  function save(){ try{localStorage.setItem(KEY,JSON.stringify({moves,mySide,mode,room,round}));}catch(e){} }
-  function load(){
-    try{
-      const d=JSON.parse(localStorage.getItem(KEY)||"null");
-      if(d && typeof d.moves==="string" && /^[1-7]*$/.test(d.moves) && replay(d.moves)
-         && ["R","G","both",null].includes(d.mySide) && ["peer","codes","local",null].includes(d.mode)){
-        moves=d.moves; mySide=d.mySide; mode=d.mode;
-        room=(typeof d.room==="string"&&/^[A-Z0-9]{5}$/.test(d.room))?d.room:null;
-        round=Number.isInteger(d.round)&&d.round>=0&&d.round<1e6?d.round:0;
-      }
-    }catch(e){}
-  }
-
-  // ---- regole ----
-  function replay(seq){
-    const grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
-    const pos=[]; const result={winner:null,line:null,full:false};
-    for(let i=0;i<seq.length;i++){
-      if(result.winner) return null;
-      const c=+seq[i]-1, color=i%2===0?"R":"G";
-      let r=ROWS-1; while(r>=0 && grid[r][c]) r--;
-      if(r<0) return null;
-      grid[r][c]=color; pos.push([r,c]);
-      const line=findLine(grid,r,c,color);
-      if(line){ result.winner=color; result.line=line; }
-    }
-    result.full = !result.winner && seq.length===ROWS*COLS;
-    return {grid,pos,...result};
-  }
-  function findLine(g,r,c,color){
-    for(const [dr,dc] of [[0,1],[1,0],[1,1],[1,-1]]){
-      const cells=[[r,c]];
-      for(const s of [1,-1]){
-        let rr=r+dr*s, cc=c+dc*s;
-        while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&g[rr][cc]===color){cells.push([rr,cc]); rr+=dr*s; cc+=dc*s;}
-      }
-      if(cells.length>=4) return cells;
-    }
-    return null;
-  }
-  const turnOf=()=>moves.length%2===0?"R":"G";
-
-  // ---- tabellone ----
-  const board=$("board"), cellEls=[];
-  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
-    const d=document.createElement("div");
-    d.className="cell"; d.dataset.c=c; d.setAttribute("role","gridcell");
-    board.appendChild(d); cellEls.push(d);
-  }
-  board.addEventListener("click",e=>{
-    const el=e.target.closest(".cell"); if(!el) return;
-    play(+el.dataset.c);
+  // Per aggiungere un gioco basta una riga qui sotto.
+  const GAMES=[
+    {href:"forza4.html", icon:"🔴", c1:"#1d4ed8", c2:"#1536a3", name:"Forza 4 di Natale",
+     desc:"Allinea quattro palline prima del tuo avversario.", tag:"2 giocatori · a turni"},
+    {href:"slitte.html", icon:"🛷", c1:"#0e7490", c2:"#0c4a6e", name:"Battaglia delle slitte",
+     desc:"Nascondi la tua flotta di slitte e affonda quelle del rivale.", tag:"2 giocatori · a turni"},
+    {soon:true, icon:"🎁", name:"Prossimamente...", desc:"Il prossimo giochino è in preparazione."}
+  ];
+  const list=document.getElementById("list");
+  GAMES.forEach(g=>{
+    const a=document.createElement(g.soon?"div":"a");
+    a.className="game"+(g.soon?" soon":"");
+    if(!g.soon) a.href=g.href;
+    const ico=document.createElement("div"); ico.className="ico"; ico.textContent=g.icon;
+    if(!g.soon){ ico.style.setProperty("--c1",g.c1); ico.style.setProperty("--c2",g.c2); }
+    const txt=document.createElement("div"); txt.className="txt";
+    const b=document.createElement("b"); b.textContent=g.name;
+    const d=document.createElement("span"); d.textContent=g.desc;
+    txt.append(b,d);
+    if(g.tag){ const t=document.createElement("span"); t.className="tag"; t.textContent=g.tag; txt.append(t); }
+    a.append(ico,txt);
+    if(!g.soon){ const go=document.createElement("div"); go.className="go"; go.textContent="›"; a.append(go); }
+    list.append(a);
   });
-
-  function canPlay(){
-    const st=replay(moves); if(!st||st.winner||st.full) return false;
-    return mySide==="both" || mySide===turnOf();
+  const s=document.getElementById("snow");
+  for(let i=0;i<40;i++){
+    const e=document.createElement("i"), z=2+Math.random()*4;
+    e.style.left=Math.random()*100+"%"; e.style.width=e.style.height=z+"px";
+    e.style.animationDuration=(7+Math.random()*10)+"s"; e.style.animationDelay=(-Math.random()*15)+"s";
+    e.style.setProperty("--dx",(Math.random()*60-30)+"px"); s.appendChild(e);
   }
-  function say(m){ // messaggio dove serve
-    const id = mode==="peer"?"netMsg":"msg"; $(id).textContent=m;
-    clearTimeout(say.t); if(m) say.t=setTimeout(()=>$(id).textContent="",4000);
-  }
-  function play(c){
-    if(!canPlay()){ if(mySide && mySide!=="both" && !(replay(moves).winner||replay(moves).full)) say("Non è il tuo turno: aspetta la mossa dell'avversario."); return; }
-    const next=moves+(c+1);
-    if(!replay(next)){ say("Colonna piena!"); return; }
-    moves=next; lastDrop=moves.length-1; save(); render(); say("");
-    sendState();
-  }
-
-  // ---- rendering ----
-  function render(){
-    const inGame = mode!==null;
-    $("setup").classList.toggle("hidden",inGame);
-    $("game").classList.toggle("hidden",!inGame);
-    if(!inGame) return;
-
-    const st=replay(moves);
-    const winSet=new Set(st.line? st.line.map(p=>p[0]*COLS+p[1]):[]);
-    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
-      const el=cellEls[r*COLS+c], color=st.grid[r][c];
-      let disc=el.firstElementChild;
-      if(!color){ if(disc) disc.remove(); continue; }
-      const idx=st.pos.findIndex(p=>p[0]===r&&p[1]===c);
-      if(!disc||!disc.classList.contains(color)){
-        if(disc) disc.remove();
-        disc=document.createElement("div"); disc.className="disc "+color;
-        if(idx===lastDrop){ disc.classList.add("drop"); disc.style.setProperty("--rows",r+1); }
-        el.appendChild(disc);
-      }
-      disc.classList.toggle("win",winSet.has(r*COLS+c));
-    }
-    lastDrop=-1;
-
-    const dot=k=>`<span class="dot ${k}"></span>`;
-    let t;
-    if(st.winner){
-      const mine = mySide==="both"||mySide===st.winner;
-      t = (mySide==="both") ? `🏆 Vince ${dot(st.winner)}${NAMES[st.winner]}!`
-        : mine ? `🏆 Hai vinto! ${dot(st.winner)}` : `😅 Ha vinto l'avversario ${dot(st.winner)}`;
-    } else if(st.full){ t="🤝 Pareggio!"; }
-    else if(mySide==="both"){ t=`Tocca a ${dot(turnOf())}${NAMES[turnOf()]}`; }
-    else if(mySide===turnOf()){ t=`${dot(mySide)}Tocca a te!`; }
-    else { t=`${dot(turnOf())}Aspetta l'avversario...`; }
-    const meBadge = (mySide==="R"||mySide==="G") ? `<span class="me">${NAMES[mySide]}</span>` : "";
-    $("status").innerHTML=t+meBadge;
-
-    // pannello stanza online
-    $("net").classList.toggle("hidden",mode!=="peer");
-    if(mode==="peer"){
-      $("roomBox").classList.toggle("hidden",!(room&&role==="H"&&!connected));
-      $("roomCode").textContent=room||"";
-      $("netDot").className="nd"+(connected?" ok":(netBad?" bad":""));
-      $("netText").textContent = connected ? "Collegato con l'amico ✓" : netText;
-    }
-
-    // pannello codici (piano B)
-    const codes = mode==="codes";
-    $("online").classList.toggle("hidden",!codes);
-    if(codes){
-      const over=st.winner||st.full;
-      const myTurn = mySide===turnOf() && !over;
-      const iJustMoved = moves.length>0 && (moves.length-1)%2===(mySide==="R"?0:1);
-      $("sendBox").classList.toggle("hidden",!(moves.length>0 && (iJustMoved||over)));
-      $("recvBox").classList.toggle("hidden",myTurn||over);
-      $("codeOut").value=PREFIX+moves;
-    }
-  }
-
-  // ============ ONLINE (PeerJS) ============
-  let peer=null, conn=null, role=null, connected=false, retryT=null, netText="Connessione...", netBad=false;
-
-  function setNet(text,bad){ netText=text; netBad=!!bad; if(mode==="peer") render(); }
-  function genCode(){ let s=""; for(let i=0;i<5;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; }
-  function destroyPeer(){
-    clearTimeout(retryT); connected=false;
-    try{ if(conn) conn.close(); }catch(e){}
-    try{ if(peer) peer.destroy(); }catch(e){}
-    peer=null; conn=null;
-  }
-  function libOk(){ return typeof Peer!=="undefined"; }
-
-  function sendState(){
-    if(mode==="peer" && conn && connected){ try{ conn.send({t:"state",round,moves}); }catch(e){} }
-  }
-
-  function setupConn(c){
-    conn=c;
-    const onOpen=()=>{
-      if(conn!==c) return;
-      connected=true; clearTimeout(retryT); setNet("Collegato"); render();
-      try{ c.send({t:"state",round,moves}); }catch(e){}
-    };
-    if(c.open) onOpen(); else c.on("open",onOpen);
-    c.on("data",d=>onData(d));
-    c.on("close",()=>{
-      if(conn!==c) return;
-      connected=false; setNet("Amico scollegato. Riprovo...",true);
-      if(role==="G") scheduleDial();
-    });
-    c.on("error",()=>{});
-  }
-
-  function onData(d){
-    if(!d||typeof d!=="object"||!Number.isInteger(d.round)||d.round<0||d.round>1e6) return;
-    if(d.t==="new"){
-      if(d.round>round){ round=d.round; moves=""; lastDrop=-1; save(); render(); }
-      return;
-    }
-    if(d.t!=="state"||typeof d.moves!=="string"||!/^[1-7]*$/.test(d.moves)||!replay(d.moves)) return;
-    if(d.round>round){ round=d.round; moves=d.moves; lastDrop=moves.length-1; }
-    else if(d.round===round && d.moves.length>moves.length && d.moves.startsWith(moves)){ moves=d.moves; lastDrop=moves.length-1; }
-    else return;
-    save(); render();
-  }
-
-  function startHost(code,restoring,attempt){
-    attempt=attempt||0;
-    role="H"; room=code; mode="peer"; mySide="R"; connected=false;
-    setNet("Aspetto il tuo amico..."); save(); render();
-    try{ peer=new Peer(ROOM_PREFIX+code,PEER_OPTS); }
-    catch(e){ setNet("Impossibile creare la stanza",true); return; }
-    const p=peer;
-    p.on("open",()=>{ if(peer===p && !connected) setNet("Stanza pronta: aspetto il tuo amico..."); });
-    p.on("connection",c=>{
-      if(peer!==p) return;
-      if(conn && conn!==c){ const old=conn; conn=null; try{old.close();}catch(e){} }
-      setupConn(c);
-    });
-    p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
-    p.on("error",err=>{
-      if(peer!==p) return;
-      if(err.type==="unavailable-id"){
-        destroyPeer();
-        if(restoring && attempt<5) setTimeout(()=>{ if(mode==="peer"&&role==="H") startHost(code,true,attempt+1); },3000);
-        else startHost(genCode(),false,0);
-      } else if(err.type==="network"||err.type==="server-error"||err.type==="socket-error"||err.type==="socket-closed"){
-        setNet("Problema di rete. Riprovo...",true);
-      } else setNet("Errore: "+err.type,true);
-    });
-  }
-
-  function startGuest(code){
-    role="G"; room=code; mode="peer"; mySide="G"; connected=false;
-    setNet("Mi collego alla stanza "+code+"..."); save(); render();
-    try{ peer=new Peer(PEER_OPTS); }
-    catch(e){ setNet("Impossibile collegarsi",true); return; }
-    const p=peer;
-    p.on("open",()=>{ if(peer===p) dial(); });
-    p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
-    p.on("error",err=>{
-      if(peer!==p) return;
-      if(err.type==="peer-unavailable"){ setNet("Stanza non trovata: controlla il codice o aspetta che l'amico la crei.",true); scheduleDial(); }
-      else if(err.type==="network"||err.type==="server-error"||err.type==="socket-error"||err.type==="socket-closed"){ setNet("Problema di rete. Riprovo...",true); }
-      else setNet("Errore: "+err.type,true);
-    });
-  }
-  function dial(){
-    if(connected||!peer||peer.destroyed||role!=="G"||mode!=="peer") return;
-    if(peer.disconnected){ try{peer.reconnect();}catch(e){} return; }
-    if(conn && !conn.open){ const old=conn; conn=null; try{old.close();}catch(e){} }
-    setNet("Mi collego alla stanza "+room+"...");
-    setupConn(peer.connect(ROOM_PREFIX+room,{reliable:true}));
-    scheduleDial();
-  }
-  function scheduleDial(){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(!connected) dial(); },5000); }
-
-  // ============ PIANO B: codici ============
-  function parseCode(txt){ const m=/FORZA4-([1-7]*)/i.exec(txt||""); return m?m[1]:null; }
-  function applyCode(txt,setMsg){
-    const seq=parseCode(txt);
-    if(seq===null){ setMsg("Codice non valido. Deve iniziare con FORZA4-"); return false; }
-    const st=replay(seq);
-    if(!st){ setMsg("Codice non valido (mosse impossibili)."); return false; }
-    if(mode===null){
-      if(st.winner||st.full){ setMsg("Questa partita è già finita."); return false; }
-      mode="codes"; mySide = seq.length%2===0?"R":"G";
-      moves=seq; lastDrop=seq.length-1; save(); render(); return true;
-    }
-    if(seq===moves){ setMsg("Hai già questa mossa: aspetta il prossimo codice."); return false; }
-    if(!(seq.length>moves.length && seq.startsWith(moves))){ setMsg("Questo codice non appartiene alla partita in corso."); return false; }
-    const lastMover=(seq.length-1)%2===0?"R":"G";
-    if(lastMover===mySide){ setMsg("Questo è il tuo codice: serve quello dell'avversario!"); return false; }
-    moves=seq; lastDrop=seq.length-1; save(); render(); setMsg(""); return true;
-  }
-
-  // ============ bottoni ============
-  function resetAll(){
-    destroyPeer(); moves=""; mySide=null; mode=null; room=null; role=null; round=0; lastDrop=-1; save(); render();
-  }
-  $("btnCreate").onclick=()=>{
-    if(!libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile: usa il piano B (codici)."; return; }
-    moves=""; round=0; startHost(genCode(),false,0);
-  };
-  $("btnEnter").onclick=()=>{
-    const code=$("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
-    if(code.length!==5){ $("enterMsg").textContent="Il codice ha 5 caratteri."; return; }
-    if(!libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile: usa il piano B (codici)."; return; }
-    moves=""; round=0; startGuest(code);
-  };
-  $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); });
-  $("btnLocal").onclick=()=>{ moves=""; mode="local"; mySide="both"; save(); render(); };
-  $("btnStart").onclick=()=>{ moves=""; mode="codes"; mySide="R"; save(); render(); };
-  $("btnJoin").onclick=()=>{ if(applyCode($("joinInput").value,m=>$("joinMsg").textContent=m)) $("joinInput").value=""; };
-  $("btnApply").onclick=()=>{ if(applyCode($("codeIn").value,say)) $("codeIn").value=""; };
-
-  async function copyText(text,inp,ok){
-    try{ await navigator.clipboard.writeText(text); say(ok); }
-    catch(e){ if(inp){ inp.focus(); inp.select(); inp.setSelectionRange(0,999);} say("Copia il testo a mano."); }
-  }
-  $("btnCopy").onclick=()=>copyText("🎄 Forza 4: "+$("codeOut").value,$("codeOut"),"Copiato! Incollalo nella chat. 🎁");
-  $("btnInvite").onclick=()=>{
-    const url=location.href.split("#")[0]+"#"+room;
-    copyText("🎄 Giochiamo a Forza 4! Apri "+url+" e se serve inserisci il codice "+room,null,"Invito copiato! Incollalo nella chat. 🎁");
-  };
-
-  function confirmBtn(btn,label,action,needConfirm){
-    btn.onclick=()=>{
-      if(needConfirm() && !btn._c){
-        btn._c=true; btn.textContent="Sicuro? Tocca ancora";
-        setTimeout(()=>{btn._c=false;btn.textContent=label;},3500); return;
-      }
-      btn._c=false; btn.textContent=label; action();
-    };
-  }
-  const inProgress=()=>{ const st=replay(moves); return moves.length>0 && !(st.winner||st.full); };
-  confirmBtn($("btnNew"),"↺ Rivincita",()=>{
-    moves=""; lastDrop=-1;
-    if(mode==="peer"){ round++; if(conn&&connected){ try{conn.send({t:"new",round});}catch(e){} } }
-    save(); render();
-  },inProgress);
-  confirmBtn($("btnMenu"),"⌂ Menu",resetAll,()=>inProgress()||mode==="peer");
-
-  // ---- avvio ----
-  load();
-  const h=(location.hash||"").replace("#","").toUpperCase();
-  if(/^[A-Z0-9]{5}$/.test(h) && mode===null){
-    $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!";
-  }
-  if(mode==="peer" && room && libOk()){
-    if(mySide==="R") startHost(room,true,0); else startGuest(room);
-  } else if(mode==="peer"){ // libreria non disponibile
-    mode=null; mySide=null; room=null; moves=""; save(); render();
-  } else render();
 })();
 </script>
 </body>
