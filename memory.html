@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Memory di Natale</title>
+<meta name="claude:search" content="Gioco di memoria (Memory) a tema natalizio con carte da girare per trovare le coppie di simboli di Natale. Si può giocare da soli, cercando di battere il proprio record di mosse e di tempo, oppure in due su due smartphone con una stanza e un codice breve, a turni. Carte rosse a righe, neve che cade.">
+<style>
+  :root{--bg1:#0b1f3a;--bg2:#14305a;--gold:#fbbf24;--red:#e11d48;--green:#16a34a;--txt:#f8fafc}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:12px;overflow-x:hidden;
+  }
+  h1{margin:6px 0 0;font-size:clamp(1.4rem,6vw,2rem);text-align:center}
+  h1 span{color:var(--gold)}
+  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .back{position:relative;z-index:2;align-self:flex-start;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;opacity:.85;background:rgba(255,255,255,.12);padding:8px 12px;border-radius:999px}
+  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:1.05rem}
+  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;color:#fff;background:#1d4ed8;width:100%;min-height:46px}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:default}
+  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
+  button.ghost{background:rgba(255,255,255,.14)}
+  .row{display:flex;gap:8px;width:100%}
+  .row>*{flex:1}
+  .opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
+  #joinCode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
+  .status{font-size:1.1rem;font-weight:700;text-align:center;min-height:1.5em;width:100%}
+  .stats{display:flex;justify-content:space-around;width:100%;font-size:.95rem;font-weight:600;flex-wrap:wrap;gap:6px}
+  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center}
+  .hidden{display:none!important}
+  .net{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .nd{width:12px;height:12px;border-radius:50%;background:#f59e0b;flex:none}
+  .nd.ok{background:#22c55e} .nd.bad{background:#ef4444}
+  .room{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--gold);margin:8px 0 4px}
+
+
+  #cards{display:grid;gap:8px;width:100%;max-width:440px}
+  .k{aspect-ratio:1;border-radius:14px;padding:0;min-height:0;font-size:clamp(24px,9vw,40px);line-height:1;
+     display:flex;align-items:center;justify-content:center;border:2px solid rgba(251,191,36,.7);
+     background:repeating-linear-gradient(45deg,#b91c1c 0 8px,#991b1b 8px 16px);color:#fff;
+     transition:transform .25s,background .2s;user-select:none}
+  .k.up{background:#f8fafc;transform:rotateY(0)}
+  .k.m0{background:#fecdd3;border-color:#e11d48;border-width:3px}
+  .k.m1{background:#bbf7d0;border-color:#16a34a;border-width:3px}
+  .k.ms{background:#fef9c3;border-color:#fbbf24;border-width:3px}
+  .k:disabled{opacity:1}
+  .k.up:disabled,.k.m0:disabled,.k.m1:disabled,.k.ms:disabled{opacity:1}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<a class="back" href="index.html">← Tutti i giochi</a>
+<h1>🧠 Memory di <span>Natale</span> 🎅</h1>
+<p class="sub">Trova tutte le coppie! Da solo o in due.</p>
+<main>
+
+  <section id="setup" style="width:100%;display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <h2>🧠 Gioca da solo</h2>
+      <p>Trova tutte le coppie nel minor numero di mosse. Il record resta salvato sul telefono.</p>
+      <div class="opts">
+        <button class="gold" data-pairs="6">Facile · 12 carte</button>
+        <button class="gold" data-pairs="10">Medio · 20 carte</button>
+        <button class="gold" data-pairs="15">Difficile · 30 carte</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🔴 Crea una stanza</h2>
+      <p>Ottieni un codice da dare al tuo amico: giocate ognuno dal proprio telefono.</p>
+      <button class="red" id="btnCreate">Crea stanza</button>
+    </div>
+    <div class="card">
+      <h2>🟢 Entra in una stanza</h2>
+      <p>Il tuo amico ti ha dato un codice? Scrivilo qui:</p>
+      <input type="text" id="joinCode" maxlength="5" placeholder="CODICE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="green" id="btnEnter" style="margin-top:8px">Entra</button>
+      <div class="msg" id="enterMsg"></div>
+    </div>
+
+  </section>
+
+  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+
+    <div class="card" id="net">
+      <div class="net"><span class="nd" id="netDot"></span><span id="netText">Connessione...</span></div>
+      <div id="roomBox" class="hidden">
+        <div class="room" id="roomCode"></div>
+        <button class="gold" id="btnInvite">Copia invito per l'amico</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="stats" id="stats"></div>
+    <div id="cards"></div>
+    <div class="msg" id="msg"></div>
+    <div class="row">
+      <button class="ghost" id="btnNew">↺ Rivincita</button>
+      <button class="ghost" id="btnMenu">⌂ Menu</button>
+    </div>
+  </section>
+
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+
+  const $=id=>document.getElementById(id);
+  (function(){
+    const s=$("snow");
+    for(let i=0;i<36;i++){
+      const e=document.createElement("i"), z=2+Math.random()*4;
+      e.style.left=Math.random()*100+"%"; e.style.width=e.style.height=z+"px";
+      e.style.animationDuration=(7+Math.random()*10)+"s"; e.style.animationDelay=(-Math.random()*15)+"s";
+      e.style.setProperty("--dx",(Math.random()*60-30)+"px"); s.appendChild(e);
+    }
+  })();
+  let msgT; function flash(m){ $("msg").textContent=m; clearTimeout(msgT); if(m) msgT=setTimeout(()=>$("msg").textContent="",3500); }
+  function confirmBtn(btn,label,action,need){
+    btn.onclick=()=>{
+      if(need()&&!btn._c){ btn._c=true; btn.textContent="Sicuro? Tocca ancora"; setTimeout(()=>{btn._c=false;btn.textContent=label;},3500); return; }
+      btn._c=false; btn.textContent=label; action();
+    };
+  }
+  function inviteHash(){ const h=(location.hash||"").replace("#","").toUpperCase(); return /^[A-Z0-9]{5}$/.test(h)?h:null; }
+  async function copyInvite(room,title){
+    const url=location.href.split("#")[0]+"#"+room;
+    try{ await navigator.clipboard.writeText(title+"! Apri "+url+" e se serve inserisci il codice "+room); flash("Invito copiato! Incollalo nella chat. 🎁"); }
+    catch(e){ flash("Il tuo codice è "+room+": dillo al tuo amico."); }
+  }
+  function renderNet(Net){
+    $("roomBox").classList.toggle("hidden",!(Net.room&&Net.role==="H"&&!Net.connected));
+    $("roomCode").textContent=Net.room||"";
+    $("netDot").className="nd"+(Net.connected?" ok":(Net.bad?" bad":""));
+    $("netText").textContent=Net.connected?"Collegato con l'amico ✓":Net.text;
+  }
+  const MAX_AGE=8*3600*1000;
+
+
+  function makeNet(cfg){
+    const PEER_OPTS=window.__PEER_OPTS||{};
+    const ROOM_PREFIX=cfg.prefix, ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let peer=null, conn=null, retryT=null;
+    const n={role:null,room:null,connected:false,text:"Connessione...",bad:false};
+    const set=(t,bad)=>{ n.text=t; n.bad=!!bad; cfg.onChange(); };
+    n.genCode=()=>{ let s=""; for(let i=0;i<5;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; };
+    n.libOk=()=>typeof Peer!=="undefined";
+    function kill(){
+      clearTimeout(retryT); n.connected=false;
+      try{ if(conn) conn.close(); }catch(e){}
+      try{ if(peer) peer.destroy(); }catch(e){}
+      peer=null; conn=null;
+    }
+    n.destroy=()=>{ kill(); n.role=null; n.room=null; };
+    n.send=o=>{ if(conn&&n.connected){ try{ conn.send(o); }catch(e){} } };
+    function setup(c){
+      conn=c;
+      const onOpen=()=>{ if(conn!==c) return; n.connected=true; clearTimeout(retryT); set("Collegato"); cfg.onOpen(); };
+      if(c.open) onOpen(); else c.on("open",onOpen);
+      c.on("data",d=>cfg.onData(d));
+      c.on("close",()=>{
+        if(conn!==c) return;
+        n.connected=false; set("Amico scollegato. Riprovo...",true);
+        if(n.role==="G") sched();
+      });
+      c.on("error",()=>{});
+    }
+    const NETERR=["network","server-error","socket-error","socket-closed"];
+    n.host=(code,restoring,attempt)=>{
+      attempt=attempt||0;
+      n.role="H"; n.room=code; n.connected=false; set("Aspetto il tuo amico...");
+      try{ peer=new Peer(ROOM_PREFIX+code,PEER_OPTS); }catch(e){ set("Impossibile creare la stanza",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p&&!n.connected) set("Stanza pronta: aspetto il tuo amico..."); });
+      p.on("connection",c=>{
+        if(peer!==p) return;
+        if(conn&&conn!==c){ const o=conn; conn=null; try{o.close();}catch(e){} }
+        setup(c);
+      });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="unavailable-id"){
+          kill();
+          if(restoring&&attempt<5) setTimeout(()=>{ if(n.role==="H") n.host(code,true,attempt+1); },3000);
+          else { if(cfg.onReset) cfg.onReset(); n.host(n.genCode(),false,0); }
+        } else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    n.guest=code=>{
+      n.role="G"; n.room=code; n.connected=false; set("Mi collego alla stanza "+code+"...");
+      try{ peer=new Peer(PEER_OPTS); }catch(e){ set("Impossibile collegarsi",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p) dial(); });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="peer-unavailable"){ set("Stanza non trovata: controlla il codice o aspetta che l'amico la crei.",true); sched(); }
+        else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    function dial(){
+      if(n.connected||!peer||peer.destroyed||n.role!=="G") return;
+      if(peer.disconnected){ try{peer.reconnect();}catch(e){} return; }
+      if(conn&&!conn.open){ const o=conn; conn=null; try{o.close();}catch(e){} }
+      set("Mi collego alla stanza "+n.room+"...");
+      setup(peer.connect(ROOM_PREFIX+n.room,{reliable:true}));
+      sched();
+    }
+    function sched(){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(!n.connected) dial(); },5000); }
+    return n;
+  }
+
+
+  const KEY="memory-natale-v1";
+  const EMO=["🎅","🎄","🎁","⛄","🦌","🔔","⭐","🍪","🧦","🕯️","❄️","🛷","🧝","🥛","🍬"];
+  const COLS={6:4,10:4,15:5};
+  const PEER_PAIRS=10, SHOW_MS=1100;
+  let G=null;                       // {mode:"solo"|"peer", round, pairs, seed, flips[], t0, tEnd, rec}
+  let rv={n:-1,until:0};            // finestra in cui si vede l'ultima coppia sbagliata
+
+  const Net=makeNet({prefix:"memory-natale-",onData:d=>onData(d),onOpen:()=>onOpen(),
+                     onChange:()=>{save();render();},onReset:()=>{G=freshPeer(0);}});
+
+  function hashStr(s){ let h=2166136261; for(const ch of s){ h^=ch.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+  function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return((t^t>>>14)>>>0)/4294967296; }; }
+  function makeDeck(pairs,seed){
+    const rnd=mulberry32(seed), a=[]; for(let i=0;i<pairs;i++) a.push(i,i);
+    for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+    return a;
+  }
+  const freshSolo=pairs=>({mode:"solo",round:0,pairs,seed:Math.floor(Math.random()*4294967295),flips:[],t0:null,tEnd:null});
+  const freshPeer=round=>({mode:"peer",round,pairs:PEER_PAIRS,seed:0,flips:[]});
+  const seedOf=g=>g.mode==="solo"?g.seed:hashStr((Net.room||"")+":"+g.round);
+  const myIdx=()=>Net.role==="H"?0:1;
+
+  function analyze(g){
+    const d=makeDeck(g.pairs,seedOf(g)), matched=new Set(), owner={}, sc=[0,0];
+    let first=null, p=g.round%2, tries=0, mis=null;
+    for(const i of g.flips){
+      if(!Number.isInteger(i)||i<0||i>=d.length||matched.has(i)||i===first) return null;
+      if(first===null){ first=i; mis=null; }
+      else {
+        tries++;
+        if(d[first]===d[i]){ matched.add(first); matched.add(i); owner[first]=owner[i]=p; sc[p]++; mis=null; }
+        else { mis=[first,i]; p=1-p; }
+        first=null;
+      }
+    }
+    return {d,matched,owner,sc,first,turn:p,tries,mis,done:matched.size===d.length};
+  }
+
+  function save(){
+    if(!G){ try{ localStorage.removeItem(KEY); }catch(e){} return; }
+    try{ localStorage.setItem(KEY,JSON.stringify({role:Net.role,room:Net.room,G,t:Date.now()})); }catch(e){}
+  }
+  function load(){
+    try{
+      const d=JSON.parse(localStorage.getItem(KEY)||"null");
+      if(!d||!Number.isFinite(d.t)||Date.now()-d.t>MAX_AGE||!d.G||!Array.isArray(d.G.flips)) return null;
+      const g=d.G;
+      if(!Number.isInteger(g.round)||![6,10,15].includes(g.pairs)) return null;
+      if(g.mode==="solo"){ if(!Number.isInteger(g.seed)) return null; if(!analyze(g)) return null; return d; }
+      if(g.mode==="peer"&&(d.role==="H"||d.role==="G")&&/^[A-Z0-9]{5}$/.test(d.room||"")){
+        Net.room=d.room; const a=analyze(g); Net.room=null; if(a) return d;
+      }
+    }catch(e){}
+    return null;
+  }
+
+  // ---- tabellone ----
+  let built=0; const cardEls=[];
+  function build(pairs){
+    const box=$("cards"); box.textContent=""; cardEls.length=0; built=pairs;
+    box.style.gridTemplateColumns=`repeat(${COLS[pairs]},1fr)`;
+    for(let i=0;i<pairs*2;i++){
+      const b=document.createElement("button"); b.className="k"; b.dataset.i=i; b.setAttribute("aria-label","carta "+(i+1));
+      box.appendChild(b); cardEls.push(b);
+    }
+  }
+  $("cards").addEventListener("click",e=>{ const b=e.target.closest(".k"); if(b) flip(+b.dataset.i); });
+
+  const fmt=ms=>{ const s=Math.floor(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); };
+  const recKey=g=>"memory-rec-"+g.pairs;
+  function getRec(g){ try{ return JSON.parse(localStorage.getItem(recKey(g))||"null"); }catch(e){ return null; } }
+
+  function mismatchVisible(a){ return !!(a.mis&&rv.n===G.flips.length&&Date.now()<rv.until); }
+  function canFlip(a){
+    if(a.done||mismatchVisible(a)) return false;
+    return G.mode==="solo" || a.turn===myIdx();
+  }
+
+  function renderStats(a){
+    const s=$("stats");
+    if(G.mode==="solo"){
+      const t=G.t0?fmt((G.tEnd||Date.now())-G.t0):"0:00", r=getRec(G);
+      s.innerHTML=`<span>🃏 Mosse: ${a.tries}</span><span>⏱ ${t}</span><span>🏅 Record: ${r?r.tries+" mosse":"—"}</span>`;
+    } else {
+      const me=myIdx();
+      s.innerHTML=`<span>${me===0?"🔴":"🟢"} Tu: ${a.sc[me]}</span><span>${me===0?"🟢":"🔴"} Amico: ${a.sc[1-me]}</span>`;
+    }
+  }
+
+  function render(){
+    const inGame=G!==null;
+    $("setup").classList.toggle("hidden",inGame);
+    $("game").classList.toggle("hidden",!inGame);
+    if(!inGame) return;
+    $("net").classList.toggle("hidden",G.mode!=="peer");
+    if(G.mode==="peer") renderNet(Net);
+    const a=analyze(G); if(!a) return;
+    if(built!==G.pairs) build(G.pairs);
+    const showMis=mismatchVisible(a);
+    cardEls.forEach((b,i)=>{
+      const matched=a.matched.has(i), up=matched||a.first===i||(showMis&&a.mis.includes(i));
+      let cls="k"+(up?" up":"");
+      if(matched&&G.mode==="peer") cls+=" m"+a.owner[i]; else if(matched) cls+=" ms";
+      b.className=cls; b.textContent=up?EMO[a.d[i]]:"";
+      b.disabled=matched;
+    });
+    renderStats(a);
+    let t;
+    if(G.mode==="solo") t=a.done?`🏆 Fatto in ${a.tries} mosse!`:"Trova tutte le coppie!";
+    else if(a.done){ const me=myIdx(); t=a.sc[me]===a.sc[1-me]?"🤝 Pareggio!":(a.sc[me]>a.sc[1-me]?"🏆 Hai vinto!":"😅 Ha vinto il tuo amico"); }
+    else t=a.turn===myIdx()?"🎯 Tocca a te!":"⏳ Tocca all'amico...";
+    $("status").textContent=t;
+  }
+
+  function afterChange(){
+    const a=analyze(G);
+    if(a&&a.mis&&rv.n!==G.flips.length){ rv={n:G.flips.length,until:Date.now()+SHOW_MS}; setTimeout(render,SHOW_MS+60); }
+    if(a&&a.done&&G.mode==="solo"&&!G.tEnd){
+      G.tEnd=Date.now();
+      const r=getRec(G), time=G.tEnd-(G.t0||G.tEnd);
+      if(!r||a.tries<r.tries||(a.tries===r.tries&&time<r.time)){
+        try{ localStorage.setItem(recKey(G),JSON.stringify({tries:a.tries,time})); }catch(e){}
+        flash("🏅 Nuovo record!");
+      }
+    }
+  }
+  function flip(i){
+    const a=analyze(G); if(!a||!canFlip(a)){ if(a&&G.mode==="peer"&&!a.done&&a.turn!==myIdx()) flash("Non è il tuo turno."); return; }
+    if(a.matched.has(i)||a.first===i) return;
+    G.flips.push(i); if(G.mode==="solo"&&G.t0===null) G.t0=Date.now();
+    afterChange(); save(); render(); sendState();
+  }
+  const sendState=()=>{ if(G&&G.mode==="peer") Net.send({t:"state",round:G.round,flips:G.flips}); };
+  function onOpen(){ Net.send({t:"hello",round:G.round}); sendState(); }
+
+  function onData(d){
+    if(!G||G.mode!=="peer"||!d||typeof d!=="object"||!Number.isInteger(d.round)||d.round<0||d.round>1e6) return;
+    if(d.round>G.round&&(d.t==="new"||d.t==="hello")){ G=freshPeer(d.round); save(); render(); if(d.t==="hello") return; }
+    if(d.round<G.round||d.t==="new"||d.t==="hello") return;
+    if(d.t!=="state"||!Array.isArray(d.flips)||d.flips.length>PEER_PAIRS*4) return;
+    if(!(d.flips.length>G.flips.length&&G.flips.every((v,k)=>v===d.flips[k]))) return;
+    const cand=Object.assign({},G,{flips:d.flips.slice()});
+    if(!analyze(cand)) return;
+    G.flips=cand.flips; afterChange(); save(); render();
+  }
+
+  // ---- avvio partite ----
+  function startSolo(pairs){ G=freshSolo(pairs); rv={n:-1,until:0}; save(); render(); }
+  function resetAll(){ Net.destroy(); G=null; built=0; save(); render(); }
+  document.querySelectorAll("[data-pairs]").forEach(b=>b.onclick=()=>startSolo(+b.dataset.pairs));
+  $("btnCreate").onclick=()=>{
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=freshPeer(0); Net.host(Net.genCode(),false,0);
+  };
+  $("btnEnter").onclick=()=>{
+    const code=$("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code.length!==5){ $("enterMsg").textContent="Il codice ha 5 caratteri."; return; }
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=freshPeer(0); Net.guest(code);
+  };
+  $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); });
+  $("btnInvite").onclick=()=>copyInvite(Net.room,"🧠 Sfida a Memory di Natale");
+  confirmBtn($("btnNew"),"↺ Rivincita",()=>{
+    if(G.mode==="solo"){ startSolo(G.pairs); return; }
+    G=freshPeer(G.round+1); rv={n:-1,until:0}; save(); render(); Net.send({t:"new",round:G.round});
+  },()=>{ const a=G&&analyze(G); return !!(a&&!a.done&&G.flips.length>0); });
+  confirmBtn($("btnMenu"),"⌂ Menu",resetAll,()=>{ const a=G&&analyze(G); return !!(G&&G.mode==="peer")||!!(a&&!a.done&&G.flips.length>0); });
+  setInterval(()=>{ if(G&&G.mode==="solo"&&G.t0&&!G.tEnd){ const a=analyze(G); if(a) renderStats(a); } },500);
+
+  const h=inviteHash(); let saved=load();
+  if(h&&(!saved||saved.room!==h)) saved=null;
+  if(h&&!saved){ $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!"; }
+  if(saved&&saved.G.mode==="solo"){ G=saved.G; render(); const a=analyze(G); if(a&&a.mis){ rv={n:G.flips.length,until:Date.now()+SHOW_MS}; setTimeout(render,SHOW_MS+60); } }
+  else if(saved&&Net.libOk()){ G=saved.G; if(saved.role==="H") Net.host(saved.room,true,0); else Net.guest(saved.room); }
+  else render();
+
+})();
+</script>
+</body>
+</html>

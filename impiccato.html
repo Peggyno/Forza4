@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Impiccato di Natale</title>
+<meta name="claude:search" content="Gioco dell'impiccato a tema natalizio: si indovina una parola scegliendo le lettere prima che l'omino con il cappello di Babbo Natale sia completo. Si può giocare da soli contro parole scelte dal telefono, oppure in due su due smartphone con una stanza e un codice breve: uno sceglie la parola segreta e l'altro indovina, poi si scambiano i ruoli. Tastiera con le lettere, neve che cade.">
+<style>
+  :root{--bg1:#0b1f3a;--bg2:#14305a;--gold:#fbbf24;--red:#e11d48;--green:#16a34a;--txt:#f8fafc}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:12px;overflow-x:hidden;
+  }
+  h1{margin:6px 0 0;font-size:clamp(1.4rem,6vw,2rem);text-align:center}
+  h1 span{color:var(--gold)}
+  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .back{position:relative;z-index:2;align-self:flex-start;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;opacity:.85;background:rgba(255,255,255,.12);padding:8px 12px;border-radius:999px}
+  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:1.05rem}
+  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;color:#fff;background:#1d4ed8;width:100%;min-height:46px}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:default}
+  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
+  button.ghost{background:rgba(255,255,255,.14)}
+  .row{display:flex;gap:8px;width:100%}
+  .row>*{flex:1}
+  .opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
+  #joinCode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
+  .status{font-size:1.1rem;font-weight:700;text-align:center;min-height:1.5em;width:100%}
+  .stats{display:flex;justify-content:space-around;width:100%;font-size:.95rem;font-weight:600;flex-wrap:wrap;gap:6px}
+  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center}
+  .hidden{display:none!important}
+  .net{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .nd{width:12px;height:12px;border-radius:50%;background:#f59e0b;flex:none}
+  .nd.ok{background:#22c55e} .nd.bad{background:#ef4444}
+  .room{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--gold);margin:8px 0 4px}
+
+
+  #hang{width:min(46vw,190px);height:auto;background:rgba(255,255,255,.07);border-radius:14px;padding:6px}
+  #hang *{fill:none;stroke:#e2e8f0;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+  #hang .hat{fill:#e11d48;stroke:#e11d48;stroke-width:2}
+  #hang .pom{fill:#fff;stroke:#fff}
+  #hang .head{fill:#fde68a;stroke:#fde68a}
+  .hint{font-size:.95rem;text-align:center;opacity:.9;min-height:1.3em}
+  #word{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:2.4em;width:100%}
+  .ch{width:clamp(22px,7.2vw,32px);height:clamp(30px,9.5vw,42px);border-bottom:3px solid var(--gold);display:flex;align-items:flex-end;justify-content:center;
+      font-family:ui-monospace,Menlo,monospace;font-size:clamp(20px,6.5vw,28px);font-weight:800;line-height:1.1;padding-bottom:2px}
+  .ch.miss{color:#f87171}
+  .ch.sec{color:rgba(255,255,255,.45)}
+  #keys{display:flex;flex-direction:column;gap:6px;width:100%;align-items:center}
+  .kr{display:flex;gap:5px;justify-content:center;width:100%}
+  .key{flex:1;max-width:38px;min-width:0;padding:0;height:46px;min-height:0;font-size:1rem;border-radius:8px;background:rgba(255,255,255,.18)}
+  .key.ok{background:var(--green)} .key.bad{background:#7f1d1d}
+  .key:disabled{opacity:.5}
+  .key.ok:disabled,.key.bad:disabled{opacity:1}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<a class="back" href="index.html">← Tutti i giochi</a>
+<h1>🪢 Impiccato di <span>Natale</span> 🎅</h1>
+<p class="sub">Indovina la parola! Da solo o in due.</p>
+<main>
+
+  <section id="setup" style="width:100%;display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <h2>🧠 Gioca da solo</h2>
+      <p>Indovina la parola scelta dal telefono prima che l'omino sia completo.</p>
+      <div class="opts">
+        <button class="gold" data-cat="natale">Parole di Natale</button>
+        <button class="gold" data-cat="varie">Parole varie</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🔴 Crea una stanza</h2>
+      <p>Ottieni un codice da dare al tuo amico: giocate ognuno dal proprio telefono.</p>
+      <button class="red" id="btnCreate">Crea stanza</button>
+    </div>
+    <div class="card">
+      <h2>🟢 Entra in una stanza</h2>
+      <p>Il tuo amico ti ha dato un codice? Scrivilo qui:</p>
+      <input type="text" id="joinCode" maxlength="5" placeholder="CODICE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="green" id="btnEnter" style="margin-top:8px">Entra</button>
+      <div class="msg" id="enterMsg"></div>
+    </div>
+
+  </section>
+
+  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+
+    <div class="card" id="net">
+      <div class="net"><span class="nd" id="netDot"></span><span id="netText">Connessione...</span></div>
+      <div id="roomBox" class="hidden">
+        <div class="room" id="roomCode"></div>
+        <button class="gold" id="btnInvite">Copia invito per l'amico</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="stats" id="stats"></div>
+    <svg id="hang" viewBox="0 0 200 200" role="img" aria-label="Impiccato">
+      <g id="h1"><path d="M20 190 H120 M50 190 V15"/></g>
+      <g id="h2"><path d="M50 15 H140 M50 45 L80 15 M140 15 V42"/></g>
+      <g id="h3"><circle class="head" cx="140" cy="57" r="15"/><polygon class="hat" points="125,50 155,50 142,24"/><circle class="pom" cx="142" cy="22" r="5"/></g>
+      <g id="h4"><path d="M140 72 V125"/></g>
+      <g id="h5"><path d="M140 85 L117 108 M140 85 L163 108"/></g>
+      <g id="h6"><path d="M140 125 L120 160"/></g>
+      <g id="h7"><path d="M140 125 L160 160"/></g>
+    </svg>
+    <div class="hint" id="hint"></div>
+    <div id="word"></div>
+
+    <div id="setBox" class="card hidden">
+      <h2>🤫 Scegli la parola segreta</h2>
+      <p>Solo lettere, da 3 a 16, senza spazi. L'amico dovrà indovinarla.</p>
+      <input type="text" id="wordIn" maxlength="16" placeholder="Parola" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <input type="text" id="hintIn" maxlength="30" placeholder="Suggerimento (facoltativo)" autocomplete="off" style="margin-top:8px">
+      <button class="green" id="btnSet" style="margin-top:8px">Conferma parola</button>
+    </div>
+
+    <div id="keys"></div>
+    <div class="msg" id="msg"></div>
+    <div class="row">
+      <button class="ghost" id="btnNew">↺ Nuova parola</button>
+      <button class="ghost" id="btnMenu">⌂ Menu</button>
+    </div>
+  </section>
+
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+
+  const $=id=>document.getElementById(id);
+  (function(){
+    const s=$("snow");
+    for(let i=0;i<36;i++){
+      const e=document.createElement("i"), z=2+Math.random()*4;
+      e.style.left=Math.random()*100+"%"; e.style.width=e.style.height=z+"px";
+      e.style.animationDuration=(7+Math.random()*10)+"s"; e.style.animationDelay=(-Math.random()*15)+"s";
+      e.style.setProperty("--dx",(Math.random()*60-30)+"px"); s.appendChild(e);
+    }
+  })();
+  let msgT; function flash(m){ $("msg").textContent=m; clearTimeout(msgT); if(m) msgT=setTimeout(()=>$("msg").textContent="",3500); }
+  function confirmBtn(btn,label,action,need){
+    btn.onclick=()=>{
+      if(need()&&!btn._c){ btn._c=true; btn.textContent="Sicuro? Tocca ancora"; setTimeout(()=>{btn._c=false;btn.textContent=label;},3500); return; }
+      btn._c=false; btn.textContent=label; action();
+    };
+  }
+  function inviteHash(){ const h=(location.hash||"").replace("#","").toUpperCase(); return /^[A-Z0-9]{5}$/.test(h)?h:null; }
+  async function copyInvite(room,title){
+    const url=location.href.split("#")[0]+"#"+room;
+    try{ await navigator.clipboard.writeText(title+"! Apri "+url+" e se serve inserisci il codice "+room); flash("Invito copiato! Incollalo nella chat. 🎁"); }
+    catch(e){ flash("Il tuo codice è "+room+": dillo al tuo amico."); }
+  }
+  function renderNet(Net){
+    $("roomBox").classList.toggle("hidden",!(Net.room&&Net.role==="H"&&!Net.connected));
+    $("roomCode").textContent=Net.room||"";
+    $("netDot").className="nd"+(Net.connected?" ok":(Net.bad?" bad":""));
+    $("netText").textContent=Net.connected?"Collegato con l'amico ✓":Net.text;
+  }
+  const MAX_AGE=8*3600*1000;
+
+
+  function makeNet(cfg){
+    const PEER_OPTS=window.__PEER_OPTS||{};
+    const ROOM_PREFIX=cfg.prefix, ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let peer=null, conn=null, retryT=null;
+    const n={role:null,room:null,connected:false,text:"Connessione...",bad:false};
+    const set=(t,bad)=>{ n.text=t; n.bad=!!bad; cfg.onChange(); };
+    n.genCode=()=>{ let s=""; for(let i=0;i<5;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; };
+    n.libOk=()=>typeof Peer!=="undefined";
+    function kill(){
+      clearTimeout(retryT); n.connected=false;
+      try{ if(conn) conn.close(); }catch(e){}
+      try{ if(peer) peer.destroy(); }catch(e){}
+      peer=null; conn=null;
+    }
+    n.destroy=()=>{ kill(); n.role=null; n.room=null; };
+    n.send=o=>{ if(conn&&n.connected){ try{ conn.send(o); }catch(e){} } };
+    function setup(c){
+      conn=c;
+      const onOpen=()=>{ if(conn!==c) return; n.connected=true; clearTimeout(retryT); set("Collegato"); cfg.onOpen(); };
+      if(c.open) onOpen(); else c.on("open",onOpen);
+      c.on("data",d=>cfg.onData(d));
+      c.on("close",()=>{
+        if(conn!==c) return;
+        n.connected=false; set("Amico scollegato. Riprovo...",true);
+        if(n.role==="G") sched();
+      });
+      c.on("error",()=>{});
+    }
+    const NETERR=["network","server-error","socket-error","socket-closed"];
+    n.host=(code,restoring,attempt)=>{
+      attempt=attempt||0;
+      n.role="H"; n.room=code; n.connected=false; set("Aspetto il tuo amico...");
+      try{ peer=new Peer(ROOM_PREFIX+code,PEER_OPTS); }catch(e){ set("Impossibile creare la stanza",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p&&!n.connected) set("Stanza pronta: aspetto il tuo amico..."); });
+      p.on("connection",c=>{
+        if(peer!==p) return;
+        if(conn&&conn!==c){ const o=conn; conn=null; try{o.close();}catch(e){} }
+        setup(c);
+      });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="unavailable-id"){
+          kill();
+          if(restoring&&attempt<5) setTimeout(()=>{ if(n.role==="H") n.host(code,true,attempt+1); },3000);
+          else { if(cfg.onReset) cfg.onReset(); n.host(n.genCode(),false,0); }
+        } else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    n.guest=code=>{
+      n.role="G"; n.room=code; n.connected=false; set("Mi collego alla stanza "+code+"...");
+      try{ peer=new Peer(PEER_OPTS); }catch(e){ set("Impossibile collegarsi",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p) dial(); });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="peer-unavailable"){ set("Stanza non trovata: controlla il codice o aspetta che l'amico la crei.",true); sched(); }
+        else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    function dial(){
+      if(n.connected||!peer||peer.destroyed||n.role!=="G") return;
+      if(peer.disconnected){ try{peer.reconnect();}catch(e){} return; }
+      if(conn&&!conn.open){ const o=conn; conn=null; try{o.close();}catch(e){} }
+      set("Mi collego alla stanza "+n.room+"...");
+      setup(peer.connect(ROOM_PREFIX+n.room,{reliable:true}));
+      sched();
+    }
+    function sched(){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(!n.connected) dial(); },5000); }
+    return n;
+  }
+
+
+  const KEY="impiccato-natale-v1", MAXERR=7;
+  const WORDS={
+    natale:[["BEFANA","Natale"],["PANETTONE","Natale"],["PRESEPE","Natale"],["RENNA","Natale"],["CAMINO","Natale"],["CALZA","Natale"],
+            ["SLITTA","Natale"],["TOMBOLA","Natale"],["ALBERO","Natale"],["PANDORO","Natale"],["CAMPANELLA","Natale"],["GHIRLANDA","Natale"],
+            ["TORRONE","Natale"],["LUCINE","Natale"],["NEVE","Natale"],["REGALO","Natale"],["CANDELA","Natale"],["VISCHIO","Natale"],
+            ["CIOCCOLATA","Natale"],["STELLA","Natale"],["CAPODANNO","Natale"],["ZAMPONE","Natale"],["LENTICCHIE","Natale"],["SPUMANTE","Natale"]],
+    varie:[["ELEFANTE","Animale"],["GIRAFFA","Animale"],["COCCODRILLO","Animale"],["PINGUINO","Animale"],["DELFINO","Animale"],["FARFALLA","Animale"],
+           ["SCOIATTOLO","Animale"],["TARTARUGA","Animale"],["PAPPAGALLO","Animale"],["LASAGNE","Cibo"],["TIRAMISU","Cibo"],["GELATO","Cibo"],
+           ["CIOCCOLATO","Cibo"],["MINESTRONE","Cibo"],["POLENTA","Cibo"],["RISOTTO","Cibo"],["SPAGHETTI","Cibo"],["FRITTATA","Cibo"],
+           ["VENEZIA","Città italiana"],["FIRENZE","Città italiana"],["BOLOGNA","Città italiana"],["PALERMO","Città italiana"],["TORINO","Città italiana"],
+           ["GENOVA","Città italiana"],["NAPOLI","Città italiana"],["VERONA","Città italiana"],["OMBRELLO","Oggetto"],["BICICLETTA","Oggetto"],
+           ["OROLOGIO","Oggetto"],["TELEFONO","Oggetto"],["VALIGIA","Oggetto"],["SPAZZOLINO","Oggetto"],["FINESTRA","Oggetto"],["CHITARRA","Oggetto"]]
+  };
+  const ROWS=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+  let G=null;
+
+  const fresh=(mode,round,sc)=>({mode,round,word:null,hint:"",len:0,guesses:{},pending:null,over:false,won:false,sc:sc||{H:0,G:0},cat:null});
+  const Net=makeNet({prefix:"impiccato-natale-",onData:d=>onData(d),onOpen:()=>onOpen(),
+                     onChange:()=>{save();render();},onReset:()=>{G=fresh("peer",0);}});
+
+  const iAmSetter=()=>G.mode==="peer"&&((G.round%2===0)===(Net.role==="H"));
+  const lenOf=()=>G.word?G.word.length:G.len;
+  const positions=(w,l)=>{ const o=[]; for(let i=0;i<w.length;i++) if(w[i]===l) o.push(i); return o; };
+  function calc(){
+    let errors=0; const cov=new Set();
+    for(const l in G.guesses){ const p=G.guesses[l]; if(p.length===0) errors++; else p.forEach(x=>cov.add(x)); }
+    const len=lenOf();
+    return {errors,cov,len,won:len>0&&cov.size===len,lost:errors>=MAXERR};
+  }
+  function checkOver(){
+    const c=calc();
+    if(G.over||!(c.won||c.lost)) return;
+    G.over=true; G.won=c.won;
+    if(G.mode==="peer"){
+      const guesserRole=iAmSetter()?(Net.role==="H"?"G":"H"):Net.role, setterRole=guesserRole==="H"?"G":"H";
+      G.sc[c.won?guesserRole:setterRole]++;
+    }
+  }
+
+  function save(){
+    if(!G){ try{ localStorage.removeItem(KEY); }catch(e){} return; }
+    try{ localStorage.setItem(KEY,JSON.stringify({role:Net.role,room:Net.room,G,t:Date.now()})); }catch(e){}
+  }
+  function validG(g){
+    try{
+      if(!g||!["solo","peer"].includes(g.mode)||!Number.isInteger(g.round)||g.round<0||g.round>1e6) return false;
+      if(!(g.word===null||/^[A-Z]{3,16}$/.test(g.word))||typeof g.hint!=="string"||!Number.isInteger(g.len)||g.len<0||g.len>16) return false;
+      if(!g.guesses||typeof g.guesses!=="object") return false;
+      const len=g.word?g.word.length:g.len;
+      for(const l in g.guesses){ if(!/^[A-Z]$/.test(l)||!Array.isArray(g.guesses[l])||!g.guesses[l].every(p=>Number.isInteger(p)&&p>=0&&p<len)) return false; }
+      if(!(g.pending===null||/^[A-Z]$/.test(g.pending))) return false;
+      if(!g.sc||!Number.isFinite(g.sc.H)||!Number.isFinite(g.sc.G)) return false;
+      return typeof g.over==="boolean"&&typeof g.won==="boolean";
+    }catch(e){ return false; }
+  }
+  function load(){
+    try{
+      const d=JSON.parse(localStorage.getItem(KEY)||"null");
+      if(!d||!Number.isFinite(d.t)||Date.now()-d.t>MAX_AGE||!validG(d.G)) return null;
+      if(d.G.mode==="solo"&&d.G.word) return d;
+      if(d.G.mode==="peer"&&(d.role==="H"||d.role==="G")&&/^[A-Z0-9]{5}$/.test(d.room||"")) return d;
+    }catch(e){}
+    return null;
+  }
+
+  // ---- tastiera ----
+  const keyEls={};
+  ROWS.forEach(r=>{
+    const row=document.createElement("div"); row.className="kr";
+    for(const l of r){
+      const b=document.createElement("button"); b.className="key"; b.textContent=l; b.onclick=()=>guess(l);
+      row.appendChild(b); keyEls[l]=b;
+    }
+    $("keys").appendChild(row);
+  });
+
+  // ---- render ----
+  function render(){
+    const inGame=G!==null;
+    $("setup").classList.toggle("hidden",inGame);
+    $("game").classList.toggle("hidden",!inGame);
+    if(!inGame) return;
+    $("net").classList.toggle("hidden",G.mode!=="peer");
+    if(G.mode==="peer") renderNet(Net);
+    const c=calc(), setter=iAmSetter(), peer=G.mode==="peer";
+    for(let i=1;i<=7;i++) $("h"+i).style.display=i<=c.errors?"":"none";
+
+    // parola
+    const chars=Array(c.len).fill("");
+    for(const l in G.guesses) G.guesses[l].forEach(p=>{ chars[p]=l; });
+    const w=$("word"); w.textContent="";
+    for(let i=0;i<c.len;i++){
+      const s=document.createElement("span"); s.className="ch";
+      if(chars[i]) s.textContent=chars[i];
+      else if(G.word&&G.over){ s.textContent=G.word[i]; s.className+=" miss"; }
+      else if(G.word&&setter){ s.textContent=G.word[i]; s.className+=" sec"; }
+      w.appendChild(s);
+    }
+    $("hint").textContent=G.hint?(setter?"💡 Il tuo suggerimento: ":"💡 Suggerimento: ")+G.hint:"";
+
+    // scelta parola / tastiera
+    $("setBox").classList.toggle("hidden",!(peer&&setter&&!G.word));
+    $("keys").classList.toggle("hidden",peer&&setter);
+    const canGuess=!G.over&&!G.pending&&c.len>0;
+    for(const l in keyEls){
+      const g=G.guesses[l], b=keyEls[l];
+      b.className="key"+(g?(g.length?" ok":" bad"):"");
+      b.disabled=!!g||!canGuess;
+    }
+
+    // stato
+    const me=Net.role, op=me==="H"?"G":"H";
+    $("stats").innerHTML=`<span>❌ Errori: ${c.errors}/${MAXERR}</span>`+(peer?`<span>🏆 Tu ${G.sc[me]} – ${G.sc[op]} Amico</span>`:"");
+    let t;
+    if(G.over){
+      if(!peer) t=G.won?"🏆 Parola trovata!":"💀 Persa! La parola era "+G.word;
+      else if(setter) t=G.won?"😅 L'amico ha indovinato la tua parola":"🏆 L'amico non ce l'ha fatta!";
+      else t=G.won?"🏆 Hai indovinato!":"💀 Persa! La parola era "+(G.word||"...");
+    }
+    else if(!peer) t="Scegli una lettera";
+    else if(setter) t=G.word?"⏳ L'amico sta indovinando...":"Scegli una parola segreta per l'amico";
+    else if(!c.len) t="⏳ L'amico sta scegliendo la parola...";
+    else t=G.pending?"💨 Controllo la lettera...":"🎯 Tocca a te: scegli una lettera";
+    $("status").textContent=t;
+    $("btnNew").textContent=peer?"↺ Rivincita (scambio ruoli)":"↺ Nuova parola";
+  }
+
+  // ---- gioco ----
+  function guess(l){
+    if(!G||G.over||G.guesses[l]||G.pending) return;
+    if(G.mode==="solo"){ G.guesses[l]=positions(G.word,l); checkOver(); save(); render(); return; }
+    if(iAmSetter()||!G.len) return;
+    G.pending=l; save(); render(); Net.send({t:"guess",round:G.round,l});
+  }
+  const sendWord=()=>Net.send({t:"word",round:G.round,len:G.len,hint:G.hint});
+  const sendReveal=()=>Net.send({t:"reveal",round:G.round,word:G.word});
+  function onOpen(){
+    Net.send({t:"hello",round:G.round});
+    if(iAmSetter()&&G.word){ sendWord(); if(G.over) sendReveal(); }
+    else if(!iAmSetter()&&G.pending) Net.send({t:"guess",round:G.round,l:G.pending});
+  }
+  function onData(d){
+    if(!G||G.mode!=="peer"||!d||typeof d!=="object"||!Number.isInteger(d.round)||d.round<0||d.round>1e6) return;
+    if(d.round>G.round&&(d.t==="new"||d.t==="hello")){ G=fresh("peer",d.round,G.sc); save(); render(); if(d.t==="hello") return; }
+    if(d.round<G.round||d.t==="new"||d.t==="hello") return;
+    const setter=iAmSetter();
+    if(d.t==="word"){
+      if(setter||G.len!==0||!Number.isInteger(d.len)||d.len<3||d.len>16) return;
+      G.len=d.len; G.hint=typeof d.hint==="string"?d.hint.slice(0,40):""; save(); render();
+    }
+    else if(d.t==="guess"){
+      if(!setter||!G.word||typeof d.l!=="string"||!/^[A-Z]$/.test(d.l)) return;
+      if(!G.guesses[d.l]) G.guesses[d.l]=positions(G.word,d.l);
+      checkOver(); save(); render();
+      Net.send({t:"ans",round:G.round,l:d.l,pos:G.guesses[d.l]});
+      if(G.over) sendReveal();
+    }
+    else if(d.t==="ans"){
+      if(setter||typeof d.l!=="string"||!/^[A-Z]$/.test(d.l)||!Array.isArray(d.pos)||!G.len) return;
+      if(!d.pos.every(p=>Number.isInteger(p)&&p>=0&&p<G.len)) return;
+      G.guesses[d.l]=d.pos; if(G.pending===d.l) G.pending=null;
+      checkOver(); save(); render();
+    }
+    else if(d.t==="reveal"){
+      if(setter||!G.over||typeof d.word!=="string"||!/^[A-Z]{3,16}$/.test(d.word)||d.word.length!==G.len) return;
+      G.word=d.word; save(); render();
+    }
+  }
+
+  const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim();
+  $("btnSet").onclick=()=>{
+    const w=norm($("wordIn").value);
+    if(!/^[A-Z]{3,16}$/.test(w)){ flash("Usa solo lettere (da 3 a 16), senza spazi."); return; }
+    G.word=w; G.len=w.length; G.hint=$("hintIn").value.trim().slice(0,30);
+    $("wordIn").value=""; $("hintIn").value="";
+    save(); render(); sendWord();
+  };
+
+  // ---- avvio ----
+  let lastWord=null;
+  function startSolo(cat){
+    const list=WORDS[cat]; let pick;
+    do{ pick=list[Math.floor(Math.random()*list.length)]; }while(pick[0]===lastWord&&list.length>1);
+    lastWord=pick[0];
+    G=fresh("solo",0); G.cat=cat; G.word=pick[0]; G.len=pick[0].length; G.hint=pick[1];
+    save(); render();
+  }
+  function resetAll(){ Net.destroy(); G=null; save(); render(); }
+  document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>startSolo(b.dataset.cat));
+  $("btnCreate").onclick=()=>{
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=fresh("peer",0); Net.host(Net.genCode(),false,0);
+  };
+  $("btnEnter").onclick=()=>{
+    const code=$("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code.length!==5){ $("enterMsg").textContent="Il codice ha 5 caratteri."; return; }
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=fresh("peer",0); Net.guest(code);
+  };
+  $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); });
+  $("btnInvite").onclick=()=>copyInvite(Net.room,"🪢 Sfida a Impiccato di Natale");
+  confirmBtn($("btnNew"),"↺ Nuova parola",()=>{
+    if(G.mode==="solo"){ startSolo(G.cat); return; }
+    G=fresh("peer",G.round+1,G.sc); save(); render(); Net.send({t:"new",round:G.round});
+  },()=>!!(G&&!G.over&&(G.word||G.len)&&Object.keys(G.guesses).length>0));
+  confirmBtn($("btnMenu"),"⌂ Menu",resetAll,()=>!!(G&&(G.mode==="peer"||(!G.over&&Object.keys(G.guesses).length>0))));
+
+  const h=inviteHash(); let saved=load();
+  if(h&&(!saved||saved.room!==h)) saved=null;
+  if(h&&!saved){ $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!"; }
+  if(saved&&saved.G.mode==="solo"){ G=saved.G; lastWord=G.word; render(); }
+  else if(saved&&Net.libOk()){ G=saved.G; if(saved.role==="H") Net.host(saved.room,true,0); else Net.guest(saved.room); }
+  else render();
+
+})();
+</script>
+</body>
+</html>

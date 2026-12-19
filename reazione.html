@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sfida di reazione di Natale</title>
+<meta name="claude:search" content="Gioco di riflessi a tema natalizio: lo schermo diventa verde e compare un regalo, e bisogna toccare il più in fretta possibile, ma senza partire prima del segnale. Si può giocare da soli, con 5 tentativi, media e record, oppure in due su due smartphone con una stanza e un codice breve: il più veloce vince il round e vince chi arriva a 3. Schermo rosso per aspettare, verde per toccare.">
+<style>
+  :root{--bg1:#0b1f3a;--bg2:#14305a;--gold:#fbbf24;--red:#e11d48;--green:#16a34a;--txt:#f8fafc}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:12px;overflow-x:hidden;
+  }
+  h1{margin:6px 0 0;font-size:clamp(1.4rem,6vw,2rem);text-align:center}
+  h1 span{color:var(--gold)}
+  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .back{position:relative;z-index:2;align-self:flex-start;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;opacity:.85;background:rgba(255,255,255,.12);padding:8px 12px;border-radius:999px}
+  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:1.05rem}
+  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;color:#fff;background:#1d4ed8;width:100%;min-height:46px}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:default}
+  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
+  button.ghost{background:rgba(255,255,255,.14)}
+  .row{display:flex;gap:8px;width:100%}
+  .row>*{flex:1}
+  .opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
+  #joinCode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
+  .status{font-size:1.1rem;font-weight:700;text-align:center;min-height:1.5em;width:100%}
+  .stats{display:flex;justify-content:space-around;width:100%;font-size:.95rem;font-weight:600;flex-wrap:wrap;gap:6px}
+  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center}
+  .hidden{display:none!important}
+  .net{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .nd{width:12px;height:12px;border-radius:50%;background:#f59e0b;flex:none}
+  .nd.ok{background:#22c55e} .nd.bad{background:#ef4444}
+  .room{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--gold);margin:8px 0 4px}
+
+
+  #arena{width:100%;min-height:min(48vh,380px);border-radius:20px;border:3px solid var(--gold);display:flex;flex-direction:column;
+         align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px;user-select:none;touch-action:manipulation;
+         box-shadow:0 8px 24px rgba(0,0,0,.4);transition:background .08s;cursor:pointer}
+  #arena.a-idle,#arena.a-result,#arena.a-sent{background:linear-gradient(160deg,#1e3a8a,#172554)}
+  #arena.a-wait{background:linear-gradient(160deg,#b91c1c,#7f1d1d)}
+  #arena.a-go{background:linear-gradient(160deg,#22c55e,#15803d)}
+  #arena .big{font-size:clamp(3rem,18vw,5rem);line-height:1}
+  #arena .t1{font-size:clamp(1.3rem,6vw,1.8rem);font-weight:800}
+  #arena .t2{font-size:1rem;opacity:.9;line-height:1.4}
+  .dots{display:flex;gap:6px;justify-content:center}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<a class="back" href="index.html">← Tutti i giochi</a>
+<h1>⚡ Sfida di <span>reazione</span> 🎁</h1>
+<p class="sub">Tocca appena compare il regalo! Da solo o in due.</p>
+<main>
+
+  <section id="setup" style="width:100%;display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <h2>⚡ Gioca da solo</h2>
+      <p>5 tentativi: tocca appena compare il regalo 🎁. Ti dico la media e il tuo record.</p>
+      <button class="gold" id="btnSolo">Inizia da solo</button>
+    </div>
+
+    <div class="card">
+      <h2>🔴 Crea una stanza</h2>
+      <p>Ottieni un codice da dare al tuo amico: giocate ognuno dal proprio telefono.</p>
+      <button class="red" id="btnCreate">Crea stanza</button>
+    </div>
+    <div class="card">
+      <h2>🟢 Entra in una stanza</h2>
+      <p>Il tuo amico ti ha dato un codice? Scrivilo qui:</p>
+      <input type="text" id="joinCode" maxlength="5" placeholder="CODICE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="green" id="btnEnter" style="margin-top:8px">Entra</button>
+      <div class="msg" id="enterMsg"></div>
+    </div>
+
+    <div class="card"><p><b>Come si gioca in due:</b> lo schermo diventa rosso, poi compare il regalo e diventa verde: il più veloce a toccare vince il round. Se tocchi quando è ancora rosso, perdi il round! Vince chi arriva a 3.</p></div>
+  </section>
+
+  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+
+    <div class="card" id="net">
+      <div class="net"><span class="nd" id="netDot"></span><span id="netText">Connessione...</span></div>
+      <div id="roomBox" class="hidden">
+        <div class="room" id="roomCode"></div>
+        <button class="gold" id="btnInvite">Copia invito per l'amico</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="stats" id="stats"></div>
+    <div id="arena" role="button" aria-label="Area di gioco"></div>
+    <button class="green hidden" id="btnReady">Pronto! ✔</button>
+    <div class="msg" id="msg"></div>
+    <div class="row">
+      <button class="ghost" id="btnNew">↺ Rivincita</button>
+      <button class="ghost" id="btnMenu">⌂ Menu</button>
+    </div>
+  </section>
+
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+
+  const $=id=>document.getElementById(id);
+  (function(){
+    const s=$("snow");
+    for(let i=0;i<36;i++){
+      const e=document.createElement("i"), z=2+Math.random()*4;
+      e.style.left=Math.random()*100+"%"; e.style.width=e.style.height=z+"px";
+      e.style.animationDuration=(7+Math.random()*10)+"s"; e.style.animationDelay=(-Math.random()*15)+"s";
+      e.style.setProperty("--dx",(Math.random()*60-30)+"px"); s.appendChild(e);
+    }
+  })();
+  let msgT; function flash(m){ $("msg").textContent=m; clearTimeout(msgT); if(m) msgT=setTimeout(()=>$("msg").textContent="",3500); }
+  function confirmBtn(btn,label,action,need){
+    btn.onclick=()=>{
+      if(need()&&!btn._c){ btn._c=true; btn.textContent="Sicuro? Tocca ancora"; setTimeout(()=>{btn._c=false;btn.textContent=label;},3500); return; }
+      btn._c=false; btn.textContent=label; action();
+    };
+  }
+  function inviteHash(){ const h=(location.hash||"").replace("#","").toUpperCase(); return /^[A-Z0-9]{5}$/.test(h)?h:null; }
+  async function copyInvite(room,title){
+    const url=location.href.split("#")[0]+"#"+room;
+    try{ await navigator.clipboard.writeText(title+"! Apri "+url+" e se serve inserisci il codice "+room); flash("Invito copiato! Incollalo nella chat. 🎁"); }
+    catch(e){ flash("Il tuo codice è "+room+": dillo al tuo amico."); }
+  }
+  function renderNet(Net){
+    $("roomBox").classList.toggle("hidden",!(Net.room&&Net.role==="H"&&!Net.connected));
+    $("roomCode").textContent=Net.room||"";
+    $("netDot").className="nd"+(Net.connected?" ok":(Net.bad?" bad":""));
+    $("netText").textContent=Net.connected?"Collegato con l'amico ✓":Net.text;
+  }
+  const MAX_AGE=8*3600*1000;
+
+
+  function makeNet(cfg){
+    const PEER_OPTS=window.__PEER_OPTS||{};
+    const ROOM_PREFIX=cfg.prefix, ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let peer=null, conn=null, retryT=null;
+    const n={role:null,room:null,connected:false,text:"Connessione...",bad:false};
+    const set=(t,bad)=>{ n.text=t; n.bad=!!bad; cfg.onChange(); };
+    n.genCode=()=>{ let s=""; for(let i=0;i<5;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; };
+    n.libOk=()=>typeof Peer!=="undefined";
+    function kill(){
+      clearTimeout(retryT); n.connected=false;
+      try{ if(conn) conn.close(); }catch(e){}
+      try{ if(peer) peer.destroy(); }catch(e){}
+      peer=null; conn=null;
+    }
+    n.destroy=()=>{ kill(); n.role=null; n.room=null; };
+    n.send=o=>{ if(conn&&n.connected){ try{ conn.send(o); }catch(e){} } };
+    function setup(c){
+      conn=c;
+      const onOpen=()=>{ if(conn!==c) return; n.connected=true; clearTimeout(retryT); set("Collegato"); cfg.onOpen(); };
+      if(c.open) onOpen(); else c.on("open",onOpen);
+      c.on("data",d=>cfg.onData(d));
+      c.on("close",()=>{
+        if(conn!==c) return;
+        n.connected=false; set("Amico scollegato. Riprovo...",true);
+        if(n.role==="G") sched();
+      });
+      c.on("error",()=>{});
+    }
+    const NETERR=["network","server-error","socket-error","socket-closed"];
+    n.host=(code,restoring,attempt)=>{
+      attempt=attempt||0;
+      n.role="H"; n.room=code; n.connected=false; set("Aspetto il tuo amico...");
+      try{ peer=new Peer(ROOM_PREFIX+code,PEER_OPTS); }catch(e){ set("Impossibile creare la stanza",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p&&!n.connected) set("Stanza pronta: aspetto il tuo amico..."); });
+      p.on("connection",c=>{
+        if(peer!==p) return;
+        if(conn&&conn!==c){ const o=conn; conn=null; try{o.close();}catch(e){} }
+        setup(c);
+      });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="unavailable-id"){
+          kill();
+          if(restoring&&attempt<5) setTimeout(()=>{ if(n.role==="H") n.host(code,true,attempt+1); },3000);
+          else { if(cfg.onReset) cfg.onReset(); n.host(n.genCode(),false,0); }
+        } else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    n.guest=code=>{
+      n.role="G"; n.room=code; n.connected=false; set("Mi collego alla stanza "+code+"...");
+      try{ peer=new Peer(PEER_OPTS); }catch(e){ set("Impossibile collegarsi",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p) dial(); });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="peer-unavailable"){ set("Stanza non trovata: controlla il codice o aspetta che l'amico la crei.",true); sched(); }
+        else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    function dial(){
+      if(n.connected||!peer||peer.destroyed||n.role!=="G") return;
+      if(peer.disconnected){ try{peer.reconnect();}catch(e){} return; }
+      if(conn&&!conn.open){ const o=conn; conn=null; try{o.close();}catch(e){} }
+      set("Mi collego alla stanza "+n.room+"...");
+      setup(peer.connect(ROOM_PREFIX+n.room,{reliable:true}));
+      sched();
+    }
+    function sched(){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(!n.connected) dial(); },5000); }
+    return n;
+  }
+
+
+  const KEY="reazione-natale-v1", WIN=3, SLOW=2500, TRIES=5, RECKEY="reazione-record";
+  const fresh=(mode,round,sc)=>({mode,round,resolved:0,sc:sc||{H:0,G:0},ready:false,oppReady:false,over:false});
+  let G=null, phase="idle", cur=null, last=null, timers=[], solo=null, lastRt=null;
+
+  const Net=makeNet({prefix:"reazione-natale-",onData:d=>onData(d),onOpen:()=>onOpen(),
+    onChange:()=>{ if(G&&G.mode==="peer"&&!Net.connected&&["wait","go","sent"].includes(phase)) abortRound(); save(); render(); },
+    onReset:()=>{ G=fresh("peer",0); }});
+
+  const T=f=>{ timers.push(f); return f; };
+  const clearT=()=>{ timers.forEach(clearTimeout); timers=[]; };
+
+  function save(){
+    if(!G||G.mode!=="peer"){ try{ localStorage.removeItem(KEY); }catch(e){} return; }
+    try{ localStorage.setItem(KEY,JSON.stringify({role:Net.role,room:Net.room,G,t:Date.now()})); }catch(e){}
+  }
+  function load(){
+    try{
+      const d=JSON.parse(localStorage.getItem(KEY)||"null"), g=d&&d.G;
+      if(d&&Number.isFinite(d.t)&&Date.now()-d.t<MAX_AGE&&(d.role==="H"||d.role==="G")&&/^[A-Z0-9]{5}$/.test(d.room||"")
+         &&g&&g.mode==="peer"&&Number.isInteger(g.round)&&Number.isInteger(g.resolved)&&g.sc&&Number.isFinite(g.sc.H)&&Number.isFinite(g.sc.G)
+         &&typeof g.ready==="boolean"&&typeof g.oppReady==="boolean"&&typeof g.over==="boolean") return d;
+    }catch(e){}
+    return null;
+  }
+  const other=r=>r==="H"?"G":"H";
+  function getRec(){ try{ return JSON.parse(localStorage.getItem(RECKEY)||"null"); }catch(e){ return null; } }
+
+  // ---------- in due ----------
+  function maybeStart(){
+    if(!G||G.mode!=="peer"||Net.role!=="H") return;
+    if(Net.connected&&G.ready&&G.oppReady&&phase==="idle"&&!G.over) startRound();
+  }
+  function startRound(){
+    const nonce=Math.random().toString(36).slice(2,8), delay=1500+Math.floor(Math.random()*3500);
+    Net.send({t:"go",round:G.round,nonce,delay});
+    beginRound(nonce,delay);
+  }
+  function beginRound(nonce,delay){
+    clearT(); cur={nonce,mine:null,opp:null,sig:0}; phase="wait"; last=null;
+    T(setTimeout(()=>{
+      if(phase!=="wait") return;
+      phase="go"; cur.sig=performance.now(); render();
+      T(setTimeout(()=>{ if(phase==="go") finishMine("S"); },SLOW));
+    },delay));
+    render();
+  }
+  function abortRound(){ clearT(); phase="idle"; cur=null; }
+  function finishMine(v){
+    clearT(); cur.mine=v; lastRt={nonce:cur.nonce,v}; phase="sent";
+    Net.send({t:"rt",round:G.round,nonce:cur.nonce,v});
+    tryResolve(); render();
+  }
+  function tryResolve(){
+    if(!cur||cur.mine===null||cur.opp===null||phase==="result") return;
+    const m=cur.mine,o=cur.opp, val=x=>x==="F"?Infinity:(x==="S"?SLOW+1:x);
+    let w;
+    if(m==="F"&&o==="F") w="draw"; else if(m==="F") w="opp"; else if(o==="F") w="me";
+    else if(Math.abs(val(m)-val(o))<1) w="draw"; else w=val(m)<val(o)?"me":"opp";
+    if(w==="me") G.sc[Net.role]++; else if(w==="opp") G.sc[other(Net.role)]++;
+    G.resolved++;
+    if(G.sc.H>=WIN||G.sc.G>=WIN) G.over=true;
+    last={w,m,o}; phase="result"; cur=null; save(); render();
+    if(Net.role==="H"&&!G.over) T(setTimeout(()=>{ if(phase==="result"){ phase="idle"; maybeStart(); render(); } },2800));
+  }
+  function onOpen(){
+    Net.send({t:"hello",round:G.round});
+    if(G.ready) Net.send({t:"ready",round:G.round});
+    maybeStart();
+  }
+  function onData(d){
+    if(!G||G.mode!=="peer"||!d||typeof d!=="object"||!Number.isInteger(d.round)||d.round<0||d.round>1e6) return;
+    if(d.round>G.round&&(d.t==="new"||d.t==="hello")){
+      abortRound(); G=fresh("peer",d.round,G.sc); last=null;
+      if(d.t==="new") G.oppReady=true;
+      save(); render(); if(d.t==="hello") return;
+    }
+    if(d.round<G.round||d.t==="new"||d.t==="hello") return;
+    if(d.t==="ready"){ G.oppReady=true; save(); render(); maybeStart(); }
+    else if(d.t==="go"){
+      if(Net.role!=="G"||typeof d.nonce!=="string"||d.nonce.length>12||!Number.isFinite(d.delay)||d.delay<500||d.delay>8000) return;
+      G.oppReady=true; beginRound(d.nonce,d.delay);
+    }
+    else if(d.t==="rt"){
+      if(!cur||d.nonce!==cur.nonce) return;
+      if(!(d.v==="F"||d.v==="S"||(Number.isFinite(d.v)&&d.v>=0&&d.v<=20000))) return;
+      cur.opp=d.v; tryResolve(); render();
+    }
+  }
+
+  // ---------- da solo ----------
+  function startSolo(){ clearT(); G=fresh("solo",0); solo={times:[],fouls:0}; phase="idle"; last=null; render(); }
+  function soloBegin(){
+    clearT(); phase="wait"; last=null; cur={sig:0};
+    T(setTimeout(()=>{
+      if(phase!=="wait") return;
+      phase="go"; cur.sig=performance.now(); render();
+      T(setTimeout(()=>{ if(phase==="go") soloDone(SLOW); },SLOW));
+    },1200+Math.floor(Math.random()*3300)));
+    render();
+  }
+  function soloDone(rt){
+    clearT(); solo.times.push(rt); last={rt,slow:rt>=SLOW};
+    if(solo.times.length>=TRIES){
+      const avg=Math.round(solo.times.reduce((a,b)=>a+b,0)/TRIES), best=Math.min(...solo.times), r=getRec();
+      last.final={avg,best};
+      if(!r||avg<r.avg){ try{ localStorage.setItem(RECKEY,JSON.stringify({avg,best})); }catch(e){} last.final.record=true; }
+      phase="over"; G.over=true;
+    } else { phase="result"; T(setTimeout(()=>{ if(phase==="result") soloBegin(); },1700)); }
+    render();
+  }
+  function soloTap(){
+    if(phase==="idle") soloBegin();
+    else if(phase==="wait"){ clearT(); solo.fouls++; last={foul:true}; phase="result"; render(); T(setTimeout(()=>{ if(phase==="result") soloBegin(); },1700)); }
+    else if(phase==="go") soloDone(Math.round(performance.now()-cur.sig));
+    else if(phase==="result"){ clearT(); soloBegin(); }
+  }
+
+  // ---------- tocco ----------
+  function tap(){
+    if(!G) return;
+    if(G.mode==="solo") return soloTap();
+    if(phase==="wait"){ clearT(); finishMine("F"); }
+    else if(phase==="go"){ finishMine(Math.round(performance.now()-cur.sig)); }
+  }
+  $("arena").addEventListener("pointerdown",e=>{ e.preventDefault(); tap(); });
+
+  // ---------- render ----------
+  const ms=v=>v==="F"?"partenza anticipata":(v==="S"?"troppo lento":v+" ms");
+  function render(){
+    const inGame=G!==null;
+    $("setup").classList.toggle("hidden",inGame);
+    $("game").classList.toggle("hidden",!inGame);
+    if(!inGame) return;
+    const peer=G.mode==="peer", a=$("arena");
+    $("net").classList.toggle("hidden",!peer);
+    if(peer) renderNet(Net);
+    let big="",t1="",t2="",cls="a-idle",status="";
+
+    if(!peer){
+      const n=solo.times.length, rec=getRec();
+      $("stats").innerHTML=`<span>🎯 Tentativo ${Math.min(n+(phase==="over"?0:1),TRIES)}/${TRIES}</span>`+(solo.times.length?`<span>⏱ Ultimo: ${solo.times[n-1]} ms</span>`:"")+`<span>🏅 Record: ${rec?rec.avg+" ms":"—"}</span>`;
+      if(phase==="idle"){ big="⚡"; t1="Tocca per iniziare"; t2="Quando compare il regalo, tocca il più in fretta possibile."; status="Pronto?"; }
+      else if(phase==="wait"){ big="❄️"; t1="Aspetta..."; t2="Non toccare ancora!"; cls="a-wait"; status="Aspetta il segnale"; }
+      else if(phase==="go"){ big="🎁"; t1="TOCCA!"; cls="a-go"; status="ADESSO!"; }
+      else if(phase==="result"){
+        if(last&&last.foul){ big="🙈"; t1="Troppo presto!"; t2="Aspetta il regalo. Ripetiamo il tentativo."; status="Partenza anticipata"; }
+        else { big=last.slow?"🐌":"✨"; t1=last.slow?"Troppo lento":last.rt+" ms"; t2="Prossimo tentativo in arrivo... (tocca per saltare)"; status=last.slow?"Più veloce la prossima volta!":"Bel colpo!"; }
+      } else if(phase==="over"){
+        const f=last.final; big="🏆"; t1="Media: "+f.avg+" ms";
+        t2=`Migliore: ${f.best} ms · Tentativi: ${solo.times.join(", ")} ms`+(f.record?"<br>🏅 Nuovo record!":"");
+        status="Finito!";
+      }
+    } else {
+      const me=Net.role, op=other(me);
+      $("stats").innerHTML=`<span>🎅 Tu: ${G.sc[me]}</span><span>Round ${G.resolved+(G.over?0:1)} · primo a ${WIN}</span><span>🎄 Amico: ${G.sc[op]}</span>`;
+      if(G.over){
+        const won=G.sc[me]>G.sc[op]; big=won?"🏆":"😅"; cls="a-result";
+        t1=won?"Hai vinto la sfida!":"Ha vinto il tuo amico"; t2=`Punteggio finale ${G.sc[me]} – ${G.sc[op]}`; status=won?"🏆 Campione!":"Alla prossima!";
+        if(last) t2+=`<br>Ultimo round: tu ${ms(last.m)}, amico ${ms(last.o)}`;
+      }
+      else if(phase==="idle"){
+        big="⚡"; cls="a-idle";
+        if(!G.ready){ t1="Pronto?"; t2="Premi “Pronto!” quando vuoi iniziare."; status="Preparati"; }
+        else if(!G.oppReady){ t1="Aspetto l'amico"; t2="Parte appena anche lui è pronto."; status="In attesa..."; }
+        else { t1="Si parte!"; t2="Attenzione..."; status="Pronti..."; }
+        if(!Net.connected){ t2="Aspetto che il collegamento torni."; }
+      }
+      else if(phase==="wait"){ big="❄️"; t1="Aspetta..."; t2="Non toccare finché non diventa verde!"; cls="a-wait"; status="Aspetta il segnale"; }
+      else if(phase==="go"){ big="🎁"; t1="TOCCA!"; cls="a-go"; status="ADESSO!"; }
+      else if(phase==="sent"){ big="⏳"; t1=cur&&cur.mine==="F"?"Partenza anticipata!":"Fatto!"; t2="Aspetto il risultato dell'amico..."; cls="a-result"; status="Un attimo..."; }
+      else if(phase==="result"&&last){
+        cls="a-result";
+        if(last.w==="me"){ big="🏆"; t1="Round tuo!"; status="Punto per te!"; }
+        else if(last.w==="opp"){ big="😅"; t1="Round all'amico"; status="Punto all'amico"; }
+        else { big="🤝"; t1="Pari!"; status="Nessun punto"; }
+        t2=`Tu: ${ms(last.m)}<br>Amico: ${ms(last.o)}`;
+      }
+    }
+    a.className=cls;
+    a.innerHTML=`<div class="big">${big}</div><div class="t1">${t1}</div><div class="t2">${t2}</div>`;
+    $("status").textContent=status;
+    $("btnReady").classList.toggle("hidden",!(peer&&!G.ready&&phase==="idle"&&!G.over));
+  }
+
+  // ---------- bottoni ----------
+  function resetAll(){ clearT(); Net.destroy(); G=null; solo=null; phase="idle"; cur=null; last=null; save(); render(); }
+  $("btnSolo").onclick=startSolo;
+  $("btnReady").onclick=()=>{ G.ready=true; Net.send({t:"ready",round:G.round}); save(); render(); maybeStart(); };
+  $("btnCreate").onclick=()=>{
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=fresh("peer",0); phase="idle"; Net.host(Net.genCode(),false,0);
+  };
+  $("btnEnter").onclick=()=>{
+    const code=$("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code.length!==5){ $("enterMsg").textContent="Il codice ha 5 caratteri."; return; }
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=fresh("peer",0); phase="idle"; Net.guest(code);
+  };
+  $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); });
+  $("btnInvite").onclick=()=>copyInvite(Net.room,"⚡ Sfida di reazione di Natale");
+  confirmBtn($("btnNew"),"↺ Rivincita",()=>{
+    if(G.mode==="solo"){ startSolo(); return; }
+    abortRound(); G=fresh("peer",G.round+1,G.sc); G.ready=true; last=null; save(); render(); Net.send({t:"new",round:G.round}); maybeStart();
+  },()=>!!(G&&!G.over&&(G.mode==="peer"?G.resolved>0:solo.times.length>0)));
+  confirmBtn($("btnMenu"),"⌂ Menu",resetAll,()=>!!(G&&G.mode==="peer"));
+
+  const h=inviteHash(); let saved=load();
+  if(h&&(!saved||saved.room!==h)) saved=null;
+  if(h&&!saved){ $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!"; }
+  if(saved&&Net.libOk()){ G=saved.G; phase="idle"; if(saved.role==="H") Net.host(saved.room,true,0); else Net.guest(saved.room); }
+  else render();
+
+})();
+</script>
+</body>
+</html>

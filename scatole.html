@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unisci i puntini</title>
+<meta name="claude:search" content="Gioco dei puntini e delle scatole (Dots and Boxes) a tema natalizio per due giocatori su due smartphone. A turno si uniscono due puntini con una linea; chi chiude una scatola la conquista e gioca ancora. Si crea una stanza con un codice breve e l'amico entra dal suo telefono, mosse in tempo reale. Neve, rosso e verde.">
+<style>
+  :root{--bg1:#0b1f3a;--bg2:#14305a;--gold:#fbbf24;--red:#e11d48;--green:#16a34a;--txt:#f8fafc}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(ellipse at top,var(--bg2),var(--bg1) 70%) fixed;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:center;gap:12px;overflow-x:hidden;
+  }
+  h1{margin:6px 0 0;font-size:clamp(1.4rem,6vw,2rem);text-align:center}
+  h1 span{color:var(--gold)}
+  .sub{margin:0;opacity:.8;text-align:center;font-size:.95rem}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  #snow i{position:absolute;top:-10px;background:#fff;border-radius:50%;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(105vh) translateX(var(--dx))}}
+  main{position:relative;z-index:1;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .back{position:relative;z-index:2;align-self:flex-start;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;opacity:.85;background:rgba(255,255,255,.12);padding:8px 12px;border-radius:999px}
+  .card{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:1.05rem}
+  .card p{margin:6px 0;font-size:.92rem;opacity:.9;line-height:1.35}
+  button{font:inherit;border:0;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;color:#fff;background:#1d4ed8;width:100%;min-height:46px}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.4;cursor:default}
+  button.red{background:var(--red)} button.green{background:var(--green)} button.gold{background:var(--gold);color:#3b2a00}
+  button.ghost{background:rgba(255,255,255,.14)}
+  .row{display:flex;gap:8px;width:100%}
+  .row>*{flex:1}
+  .opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;min-height:46px}
+  #joinCode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
+  .status{font-size:1.1rem;font-weight:700;text-align:center;min-height:1.5em;width:100%}
+  .stats{display:flex;justify-content:space-around;width:100%;font-size:.95rem;font-weight:600;flex-wrap:wrap;gap:6px}
+  .msg{font-size:.88rem;min-height:1.2em;color:var(--gold);text-align:center}
+  .hidden{display:none!important}
+  .net{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .nd{width:12px;height:12px;border-radius:50%;background:#f59e0b;flex:none}
+  .nd.ok{background:#22c55e} .nd.bad{background:#ef4444}
+  .room{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--gold);margin:8px 0 4px}
+
+
+  #svg{width:100%;max-width:420px;background:rgba(255,255,255,.06);border:3px solid var(--gold);border-radius:16px;touch-action:manipulation;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .hit{fill:transparent;cursor:pointer}
+  .box{transition:fill .25s}
+</style>
+</head>
+<body>
+<div id="snow" aria-hidden="true"></div>
+<a class="back" href="index.html">← Tutti i giochi</a>
+<h1>⭐ Unisci i <span>puntini</span> 🎁</h1>
+<p class="sub">Chiudi più scatole del tuo avversario!</p>
+<main>
+
+  <section id="setup" style="width:100%;display:flex;flex-direction:column;gap:12px">
+
+    <div class="card">
+      <h2>🔴 Crea una stanza</h2>
+      <p>Ottieni un codice da dare al tuo amico: giocate ognuno dal proprio telefono.</p>
+      <button class="red" id="btnCreate">Crea stanza</button>
+    </div>
+    <div class="card">
+      <h2>🟢 Entra in una stanza</h2>
+      <p>Il tuo amico ti ha dato un codice? Scrivilo qui:</p>
+      <input type="text" id="joinCode" maxlength="5" placeholder="CODICE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="green" id="btnEnter" style="margin-top:8px">Entra</button>
+      <div class="msg" id="enterMsg"></div>
+    </div>
+
+    <div class="card"><p><b>Come si gioca:</b> a turno unisci due puntini con una linea. Chi chiude il quarto lato di una scatola la conquista e gioca ancora. Vince chi ne conquista di più!</p></div>
+  </section>
+
+  <section id="game" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+
+    <div class="card" id="net">
+      <div class="net"><span class="nd" id="netDot"></span><span id="netText">Connessione...</span></div>
+      <div id="roomBox" class="hidden">
+        <div class="room" id="roomCode"></div>
+        <button class="gold" id="btnInvite">Copia invito per l'amico</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="stats" id="score"></div>
+    <svg id="svg" viewBox="0 0 328 328" role="img" aria-label="Griglia di puntini"></svg>
+    <div class="msg" id="msg"></div>
+    <div class="row">
+      <button class="ghost" id="btnNew">↺ Rivincita</button>
+      <button class="ghost" id="btnMenu">⌂ Menu</button>
+    </div>
+  </section>
+
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+
+  const $=id=>document.getElementById(id);
+  (function(){
+    const s=$("snow");
+    for(let i=0;i<36;i++){
+      const e=document.createElement("i"), z=2+Math.random()*4;
+      e.style.left=Math.random()*100+"%"; e.style.width=e.style.height=z+"px";
+      e.style.animationDuration=(7+Math.random()*10)+"s"; e.style.animationDelay=(-Math.random()*15)+"s";
+      e.style.setProperty("--dx",(Math.random()*60-30)+"px"); s.appendChild(e);
+    }
+  })();
+  let msgT; function flash(m){ $("msg").textContent=m; clearTimeout(msgT); if(m) msgT=setTimeout(()=>$("msg").textContent="",3500); }
+  function confirmBtn(btn,label,action,need){
+    btn.onclick=()=>{
+      if(need()&&!btn._c){ btn._c=true; btn.textContent="Sicuro? Tocca ancora"; setTimeout(()=>{btn._c=false;btn.textContent=label;},3500); return; }
+      btn._c=false; btn.textContent=label; action();
+    };
+  }
+  function inviteHash(){ const h=(location.hash||"").replace("#","").toUpperCase(); return /^[A-Z0-9]{5}$/.test(h)?h:null; }
+  async function copyInvite(room,title){
+    const url=location.href.split("#")[0]+"#"+room;
+    try{ await navigator.clipboard.writeText(title+"! Apri "+url+" e se serve inserisci il codice "+room); flash("Invito copiato! Incollalo nella chat. 🎁"); }
+    catch(e){ flash("Il tuo codice è "+room+": dillo al tuo amico."); }
+  }
+  function renderNet(Net){
+    $("roomBox").classList.toggle("hidden",!(Net.room&&Net.role==="H"&&!Net.connected));
+    $("roomCode").textContent=Net.room||"";
+    $("netDot").className="nd"+(Net.connected?" ok":(Net.bad?" bad":""));
+    $("netText").textContent=Net.connected?"Collegato con l'amico ✓":Net.text;
+  }
+  const MAX_AGE=8*3600*1000;
+
+
+  function makeNet(cfg){
+    const PEER_OPTS=window.__PEER_OPTS||{};
+    const ROOM_PREFIX=cfg.prefix, ALPHA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let peer=null, conn=null, retryT=null;
+    const n={role:null,room:null,connected:false,text:"Connessione...",bad:false};
+    const set=(t,bad)=>{ n.text=t; n.bad=!!bad; cfg.onChange(); };
+    n.genCode=()=>{ let s=""; for(let i=0;i<5;i++) s+=ALPHA[Math.floor(Math.random()*ALPHA.length)]; return s; };
+    n.libOk=()=>typeof Peer!=="undefined";
+    function kill(){
+      clearTimeout(retryT); n.connected=false;
+      try{ if(conn) conn.close(); }catch(e){}
+      try{ if(peer) peer.destroy(); }catch(e){}
+      peer=null; conn=null;
+    }
+    n.destroy=()=>{ kill(); n.role=null; n.room=null; };
+    n.send=o=>{ if(conn&&n.connected){ try{ conn.send(o); }catch(e){} } };
+    function setup(c){
+      conn=c;
+      const onOpen=()=>{ if(conn!==c) return; n.connected=true; clearTimeout(retryT); set("Collegato"); cfg.onOpen(); };
+      if(c.open) onOpen(); else c.on("open",onOpen);
+      c.on("data",d=>cfg.onData(d));
+      c.on("close",()=>{
+        if(conn!==c) return;
+        n.connected=false; set("Amico scollegato. Riprovo...",true);
+        if(n.role==="G") sched();
+      });
+      c.on("error",()=>{});
+    }
+    const NETERR=["network","server-error","socket-error","socket-closed"];
+    n.host=(code,restoring,attempt)=>{
+      attempt=attempt||0;
+      n.role="H"; n.room=code; n.connected=false; set("Aspetto il tuo amico...");
+      try{ peer=new Peer(ROOM_PREFIX+code,PEER_OPTS); }catch(e){ set("Impossibile creare la stanza",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p&&!n.connected) set("Stanza pronta: aspetto il tuo amico..."); });
+      p.on("connection",c=>{
+        if(peer!==p) return;
+        if(conn&&conn!==c){ const o=conn; conn=null; try{o.close();}catch(e){} }
+        setup(c);
+      });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="unavailable-id"){
+          kill();
+          if(restoring&&attempt<5) setTimeout(()=>{ if(n.role==="H") n.host(code,true,attempt+1); },3000);
+          else { if(cfg.onReset) cfg.onReset(); n.host(n.genCode(),false,0); }
+        } else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    n.guest=code=>{
+      n.role="G"; n.room=code; n.connected=false; set("Mi collego alla stanza "+code+"...");
+      try{ peer=new Peer(PEER_OPTS); }catch(e){ set("Impossibile collegarsi",true); return; }
+      const p=peer;
+      p.on("open",()=>{ if(peer===p) dial(); });
+      p.on("disconnected",()=>{ try{ if(peer===p) p.reconnect(); }catch(e){} });
+      p.on("error",err=>{
+        if(peer!==p) return;
+        if(err.type==="peer-unavailable"){ set("Stanza non trovata: controlla il codice o aspetta che l'amico la crei.",true); sched(); }
+        else if(NETERR.includes(err.type)) set("Problema di rete. Riprovo...",true);
+        else set("Errore: "+err.type,true);
+      });
+    };
+    function dial(){
+      if(n.connected||!peer||peer.destroyed||n.role!=="G") return;
+      if(peer.disconnected){ try{peer.reconnect();}catch(e){} return; }
+      if(conn&&!conn.open){ const o=conn; conn=null; try{o.close();}catch(e){} }
+      set("Mi collego alla stanza "+n.room+"...");
+      setup(peer.connect(ROOM_PREFIX+n.room,{reliable:true}));
+      sched();
+    }
+    function sched(){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(!n.connected) dial(); },5000); }
+    return n;
+  }
+
+
+  const NB=5, ND=6, NH=NB*ND, NL=2*NH, CS=56, M=24, KEY="scatole-natale-v1";
+  const COL=["#e11d48","#16a34a"], EMO=["🎅","🎄"];
+  const fresh=round=>({round,moves:[]});
+  let G=fresh(0);
+
+  const Net=makeNet({prefix:"scatole-natale-",onData:d=>onData(d),onOpen:()=>onOpen(),
+                     onChange:()=>{save();render();},onReset:()=>{G=fresh(0);}});
+
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify({role:Net.role,room:Net.room,G,t:Date.now()})); }catch(e){} }
+
+  // ---- geometria e regole ----
+  function lineGeom(id){
+    if(id<NH){ const r=Math.floor(id/NB), c=id%NB; return {x1:M+c*CS,y1:M+r*CS,x2:M+(c+1)*CS,y2:M+r*CS}; }
+    const k=id-NH, r=Math.floor(k/ND), c=k%ND; return {x1:M+c*CS,y1:M+r*CS,x2:M+c*CS,y2:M+(r+1)*CS};
+  }
+  const boxLines=(r,c)=>[r*NB+c,(r+1)*NB+c,NH+r*ND+c,NH+r*ND+c+1];
+  function adjBoxes(id){
+    const o=[];
+    if(id<NH){ const r=Math.floor(id/NB), c=id%NB; if(r>0)o.push([r-1,c]); if(r<NB)o.push([r,c]); }
+    else { const k=id-NH, r=Math.floor(k/ND), c=k%ND; if(c>0)o.push([r,c-1]); if(c<NB)o.push([r,c]); }
+    return o;
+  }
+  function replay(moves,round){
+    const used=new Array(NL).fill(null), owner=new Array(NB*NB).fill(null), sc=[0,0];
+    let p=round%2, last=null;
+    for(const id of moves){
+      if(!Number.isInteger(id)||id<0||id>=NL||used[id]!==null) return null;
+      used[id]=p; last=id; let got=0;
+      for(const [r,c] of adjBoxes(id)){
+        const b=r*NB+c;
+        if(owner[b]===null&&boxLines(r,c).every(l=>used[l]!==null)){ owner[b]=p; sc[p]++; got++; }
+      }
+      if(!got) p=1-p;
+    }
+    return {used,owner,turn:p,sc,last,done:moves.length===NL};
+  }
+  const myIdx=()=>Net.role==="H"?0:1;
+
+  function load(){
+    try{
+      const d=JSON.parse(localStorage.getItem(KEY)||"null");
+      if(d&&Number.isFinite(d.t)&&Date.now()-d.t<MAX_AGE&&(d.role==="H"||d.role==="G")&&/^[A-Z0-9]{5}$/.test(d.room||"")
+         &&d.G&&Number.isInteger(d.G.round)&&Array.isArray(d.G.moves)&&replay(d.G.moves,d.G.round)) return d;
+    }catch(e){}
+    return null;
+  }
+
+  // ---- disegno ----
+  const NS="http://www.w3.org/2000/svg", svg=$("svg");
+  const el=(tag,attrs)=>{ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; };
+  const boxEls=[], lineEls=[];
+  for(let r=0;r<NB;r++) for(let c=0;c<NB;c++){
+    const g=el("g",{});
+    const rect=el("rect",{x:M+c*CS+3,y:M+r*CS+3,width:CS-6,height:CS-6,rx:8,fill:"transparent",class:"box"});
+    const t=el("text",{x:M+c*CS+CS/2,y:M+r*CS+CS/2+1,"text-anchor":"middle","dominant-baseline":"central","font-size":22});
+    g.append(rect,t); svg.append(g); boxEls.push({rect,t});
+  }
+  for(let id=0;id<NL;id++){
+    const g=lineGeom(id);
+    const ln=el("line",{x1:g.x1,y1:g.y1,x2:g.x2,y2:g.y2,stroke:"rgba(255,255,255,.16)","stroke-width":3,"stroke-linecap":"round","stroke-dasharray":"2 6"});
+    svg.append(ln); lineEls.push(ln);
+  }
+  for(let r=0;r<ND;r++) for(let c=0;c<ND;c++) svg.append(el("circle",{cx:M+c*CS,cy:M+r*CS,r:5.5,fill:"#fff"}));
+  for(let id=0;id<NL;id++){
+    const g=lineGeom(id), h=g.y1===g.y2;
+    const x=Math.min(g.x1,g.x2)-(h?0:15), y=Math.min(g.y1,g.y2)-(h?15:0);
+    const hit=el("rect",{x,y,width:h?CS:30,height:h?30:CS,class:"hit","data-id":id});
+    svg.append(hit);
+  }
+  svg.addEventListener("click",e=>{ const t=e.target.closest(".hit"); if(t) play(+t.dataset.id); });
+
+  function render(){
+    const inGame=Net.role!==null;
+    $("setup").classList.toggle("hidden",inGame);
+    $("game").classList.toggle("hidden",!inGame);
+    if(!inGame) return;
+    renderNet(Net);
+    const st=replay(G.moves,G.round), me=myIdx();
+    for(let id=0;id<NL;id++){
+      const o=st.used[id], ln=lineEls[id];
+      if(o===null){ ln.setAttribute("stroke","rgba(255,255,255,.16)"); ln.setAttribute("stroke-width",3); ln.setAttribute("stroke-dasharray","2 6"); }
+      else { ln.setAttribute("stroke",id===st.last?"#fff":COL[o]); ln.setAttribute("stroke-width",id===st.last?8:6); ln.removeAttribute("stroke-dasharray"); }
+    }
+    boxEls.forEach((b,i)=>{
+      const o=st.owner[i];
+      b.rect.setAttribute("fill",o===null?"transparent":COL[o]+"88");
+      b.t.textContent=o===null?"":EMO[o];
+    });
+    $("score").innerHTML=`<span>${EMO[me]} Tu: ${st.sc[me]}</span><span>${EMO[1-me]} Amico: ${st.sc[1-me]}</span>`;
+    let t;
+    if(st.done) t = st.sc[me]===st.sc[1-me] ? "🤝 Pareggio!" : (st.sc[me]>st.sc[1-me] ? "🏆 Hai vinto!" : "😅 Ha vinto il tuo amico");
+    else if(st.turn===me) t="🎯 Tocca a te: unisci due puntini";
+    else t="⏳ Tocca all'amico...";
+    $("status").textContent=t;
+  }
+
+  function play(id){
+    const st=replay(G.moves,G.round), me=myIdx();
+    if(st.done) return;
+    if(st.turn!==me){ flash("Non è il tuo turno."); return; }
+    if(st.used[id]!==null) return;
+    G.moves.push(id); save(); render(); sendState();
+  }
+  const sendState=()=>Net.send({t:"state",round:G.round,moves:G.moves});
+  function onOpen(){ Net.send({t:"hello",round:G.round}); sendState(); }
+
+  function onData(d){
+    if(!d||typeof d!=="object"||!Number.isInteger(d.round)||d.round<0||d.round>1e6) return;
+    if(d.round>G.round&&(d.t==="new"||d.t==="hello")){ G=fresh(d.round); save(); render(); if(d.t==="hello") return; }
+    if(d.round<G.round||d.t==="new"||d.t==="hello") return;
+    if(d.t!=="state"||!Array.isArray(d.moves)||d.moves.length>NL||!replay(d.moves,d.round)) return;
+    if(d.round===G.round&&d.moves.length>G.moves.length&&G.moves.every((v,i)=>v===d.moves[i])){ G.moves=d.moves.slice(); save(); render(); }
+  }
+
+  // ---- bottoni ----
+  function resetAll(){ Net.destroy(); G=fresh(0); save(); render(); }
+  $("btnCreate").onclick=()=>{
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=fresh(0); Net.host(Net.genCode(),false,0);
+  };
+  $("btnEnter").onclick=()=>{
+    const code=$("joinCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code.length!==5){ $("enterMsg").textContent="Il codice ha 5 caratteri."; return; }
+    if(!Net.libOk()){ $("enterMsg").textContent="Servizio di collegamento non raggiungibile. Riprova più tardi."; return; }
+    G=fresh(0); Net.guest(code);
+  };
+  $("joinCode").addEventListener("input",e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""); });
+  $("btnInvite").onclick=()=>copyInvite(Net.room,"🎁 Sfida a Unisci i puntini");
+  confirmBtn($("btnNew"),"↺ Rivincita",()=>{ G=fresh(G.round+1); save(); render(); Net.send({t:"new",round:G.round}); },
+             ()=>{ const s=replay(G.moves,G.round); return G.moves.length>0&&!s.done; });
+  confirmBtn($("btnMenu"),"⌂ Menu",resetAll,()=>true);
+
+  // ---- avvio ----
+  const h=inviteHash(); let saved=load();
+  if(h&&(!saved||saved.room!==h)) saved=null;
+  if(h&&!saved){ $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!"; }
+  if(saved&&Net.libOk()){ G=saved.G; if(saved.role==="H") Net.host(saved.room,true,0); else Net.guest(saved.room); }
+  else render();
+
+})();
+</script>
+</body>
+</html>
