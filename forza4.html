@@ -173,11 +173,11 @@
   let round=0;         // numero partita (per le rivincite)
   let lastDrop=-1;
 
-  function save(){ try{localStorage.setItem(KEY,JSON.stringify({moves,mySide,mode,room,round}));}catch(e){} }
+  function save(){ try{localStorage.setItem(KEY,JSON.stringify({moves,mySide,mode,room,round,t:Date.now()}));}catch(e){} }
   function load(){
     try{
       const d=JSON.parse(localStorage.getItem(KEY)||"null");
-      if(d && typeof d.moves==="string" && /^[1-7]*$/.test(d.moves) && replay(d.moves)
+      if(d && Number.isFinite(d.t) && Date.now()-d.t<8*3600*1000 && typeof d.moves==="string" && /^[1-7]*$/.test(d.moves) && replay(d.moves)
          && ["R","G","both",null].includes(d.mySide) && ["peer","codes","local",null].includes(d.mode)){
         moves=d.moves; mySide=d.mySide; mode=d.mode;
         room=(typeof d.room==="string"&&/^[A-Z0-9]{5}$/.test(d.room))?d.room:null;
@@ -469,6 +469,8 @@
   // ---- avvio ----
   load();
   const h=(location.hash||"").replace("#","").toUpperCase();
+  // un invito con un codice diverso dalla stanza salvata vince sempre: scarto lo stato vecchio
+  if(/^[A-Z0-9]{5}$/.test(h) && room!==h){ moves=""; mySide=null; mode=null; room=null; round=0; save(); }
   if(/^[A-Z0-9]{5}$/.test(h) && mode===null){
     $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!";
   }

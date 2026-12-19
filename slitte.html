@@ -166,7 +166,7 @@
   let S=fresh(0), role=null, room=null;
   let sel=0, horiz=true;
 
-  function save(){ try{ localStorage.setItem(KEY,JSON.stringify({role,room,S})); }catch(e){} }
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify({role,room,S,t:Date.now()})); }catch(e){} }
   const okCell=p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[0]<N&&p[1]>=0&&p[1]<N;
   function validState(s){
     try{
@@ -182,7 +182,7 @@
   function load(){
     try{
       const d=JSON.parse(localStorage.getItem(KEY)||"null");
-      if(d && (d.role==="H"||d.role==="G") && /^[A-Z0-9]{5}$/.test(d.room||"") && validState(d.S)){
+      if(d && Number.isFinite(d.t) && Date.now()-d.t<8*3600*1000 && (d.role==="H"||d.role==="G") && /^[A-Z0-9]{5}$/.test(d.room||"") && validState(d.S)){
         role=d.role; room=d.room; S=d.S;
       }
     }catch(e){}
@@ -478,6 +478,8 @@
   // ---------- avvio ----------
   load();
   const h=(location.hash||"").replace("#","").toUpperCase();
+  // un invito con un codice diverso dalla stanza salvata vince sempre: scarto lo stato vecchio
+  if(/^[A-Z0-9]{5}$/.test(h) && room!==h){ role=null; room=null; S=fresh(0); save(); }
   if(/^[A-Z0-9]{5}$/.test(h)&&role===null){ $("joinCode").value=h; $("enterMsg").textContent="Invito ricevuto: tocca Entra per giocare!"; }
   sel=nextUnplaced();
   if(role&&room&&libOk()){ if(role==="H") startHost(room,true,0); else startGuest(room); }
